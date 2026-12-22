@@ -93,4 +93,6 @@ qualite_code:
   ruff: ">=0.1.0"
   mypy: ">=1.7.0"
   pytest: ">=7.4.0"
+  hypothesis: ">=6.100.0"
+  hypothesis_crosshair: ">=0.0.20"
   pydantic: ">=2.0.0"

@@ -7,7 +7,7 @@ Plateforme d'analyse de dépôts Git : profilage, RAG (Qdrant + Ollama), graphe 
 - `src/hyperion/cli/main.py` : CLI `hyperion` (profile, generate, export, ingest, info)
 - `src/hyperion/api/` : API FastAPI (`main.py`, `v2_endpoints.py`, `openai_compat.py`)
 - `src/hyperion/modules/` : un sous-dossier par domaine (rag, anomaly, impact, quality, gateway, cache, security, ml...)
-- `tests/` : `unit/`, `integration/`, `api/`, `rag/`, `e2e/`, `benchmarks/`, `validation/`
+- `tests/` : `unit/`, `properties/` (Hypothesis), `integration/`, `api/`, `rag/`, `e2e/`, `benchmarks/`, `validation/`
 - `src/hyperion/modules/ml/tests/` : tests du module ml, exécutés aussi par la CI
 - `eval/` : évaluation RAG (`eval/run.py`, suites YAML dans `eval/suites/`)
 - `scripts/` : déploiement, docker, setup, maintenance
