@@ -373,10 +373,13 @@ class ModelOptimizer:
                 new_value = np.clip(new_value, param_space.min_value, param_space.max_value)
                 params[param_name] = int(new_value)
 
-            elif param_space.parameter_type == "categorical":
-                # Parfois changer, parfois garder
-                if np.random.random() < 0.3 and param_space.values:
-                    params[param_name] = np.random.choice(param_space.values)
+            # Paramètre catégoriel : parfois changer, parfois garder
+            elif (
+                param_space.parameter_type == "categorical"
+                and np.random.random() < 0.3
+                and param_space.values
+            ):
+                params[param_name] = np.random.choice(param_space.values)
 
         return params
 
