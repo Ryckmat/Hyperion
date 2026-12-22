@@ -9,7 +9,9 @@ Tests couvrant :
 """
 
 import os
+import sqlite3
 import tempfile
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -372,6 +374,31 @@ class TestQualityMetricsTracker:
         assert summary["rejection_rate"] == 50.0
         assert summary["hallucination_rate"] == 50.0
         assert 0.5 < summary["avg_confidence"] < 0.7  # Moyenne de 0.9 et 0.3
+
+    @pytest.mark.skipif(not hasattr(time, "tzset"), reason="Fuseau non modifiable")
+    def test_period_ignores_local_timezone(self, tracker, monkeypatch):
+        """Une réponse d'il y a 30 minutes compte dans la dernière heure, quel que soit le fuseau."""
+        result = {
+            "confidence": 0.8,
+            "quality_grade": "GOOD",
+            "action": "accept",
+            "hallucination_analysis": {"is_hallucination": False, "severity": "LOW"},
+            "confidence_factors": {"primary_weakness": "none"},
+            "validation_metadata": {},
+        }
+        tracker.track_response(result, 1.0, "question", "repo1")
+        with sqlite3.connect(tracker.db_path) as conn:
+            conn.execute("UPDATE response_quality SET timestamp = datetime('now', '-30 minutes')")
+
+        for timezone in ["Etc/GMT-2", "UTC", "Etc/GMT+8"]:
+            monkeypatch.setenv("TZ", timezone)
+            time.tzset()
+            tracker._invalidate_cache()
+            assert tracker.get_metrics_summary(hours=1)["total_responses"] == 1, timezone
+            assert tracker.get_metrics_summary(hours=1, repo="repo1")["total_responses"] == 1
+            assert tracker.get_metrics_summary(hours=1, repo="autre")["total_responses"] == 0
+        monkeypatch.undo()
+        time.tzset()
 
     def test_trend_data(self, tracker):
         """Test données de tendance"""

@@ -29,6 +29,7 @@
 - `--clear` sur le graphe de code n'efface plus une partie du profil.
 - Identifiants de requête : présents dans tous les logs d'une requête, sans mélange entre requêtes simultanées.
 - Paramètres invalides des endpoints qualité : code 400 au lieu de 500.
+- Statistiques et alertes qualité : la période demandée ne tenait pas compte du fuseau horaire, une réponse vieille de 30 minutes manquait dans la dernière heure.
 - Docker : contrôles de santé de Qdrant et d'Ollama, dashboard, dépendances manquantes de l'image.
 
 ## [2.7.0] - 2024-12-26 - Enterprise ML Platform + API v2 Code Intelligence
