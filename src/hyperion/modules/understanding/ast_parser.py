@@ -7,6 +7,8 @@ Module d'analyse statique pour extraire la structure, les dépendances et la com
 from __future__ import annotations
 
 import ast
+import io
+import tokenize
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -180,7 +182,7 @@ class PythonASTParser:
     ) -> FileAnalysis:
         """Analyse complète de l'AST."""
         # Comptage de lignes
-        lines_stats = self._count_lines(content)
+        lines_stats = self._count_lines(content, tree)
 
         # Extraction des éléments
         imports = self._extract_imports(tree)
@@ -216,31 +218,37 @@ class PythonASTParser:
             exports=exports,
         )
 
-    def _count_lines(self, content: str) -> dict[str, int]:
-        """Compte les lignes de code, commentaires et blanches."""
+    def _count_lines(self, content: str, tree: ast.AST) -> dict[str, int]:
+        """
+        Compte les lignes de code, commentaires et blanches.
+
+        Les docstrings comptent comme commentaires, les autres chaînes comme du code.
+        """
         lines = content.split("\n")
+        comment_lines: set[int] = set()
+
+        # tokenize distingue un vrai commentaire d'un "#" dans une chaîne
+        for token in tokenize.generate_tokens(io.StringIO(content).readline):
+            if token.type == tokenize.COMMENT:
+                row, col = token.start
+                if not lines[row - 1][:col].strip():
+                    comment_lines.add(row)
+
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Expr)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+                # def f(): """Doc.""" reste une ligne de code
+                and not lines[node.lineno - 1][: node.col_offset].strip()
+            ):
+                comment_lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+
         stats = {"code": 0, "comments": 0, "blank": 0}
-
-        in_multiline_string = False
-        quote_char = None
-
-        for line in lines:
-            stripped = line.strip()
-
-            if not stripped:
+        for number, line in enumerate(lines, start=1):
+            if not line.strip():
                 stats["blank"] += 1
-                continue
-
-            # Gérer les chaînes multilignes (docstrings)
-            if '"""' in stripped or "'''" in stripped:
-                if not in_multiline_string:
-                    quote_char = '"""' if '"""' in stripped else "'''"
-                    in_multiline_string = True
-                elif quote_char is not None and quote_char in stripped:
-                    in_multiline_string = False
-                    quote_char = None
-
-            if in_multiline_string or stripped.startswith("#"):
+            elif number in comment_lines:
                 stats["comments"] += 1
             else:
                 stats["code"] += 1
