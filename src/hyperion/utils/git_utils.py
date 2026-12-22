@@ -201,7 +201,8 @@ class GitRepo:
         Returns:
             Liste de tuples (additions, deletions, path)
         """
-        lines = self._run_git("log", "--numstat", "--pretty=format:")
+        # quotepath=off : sinon Git échappe les noms accentués ("r\\303\\251sum...")
+        lines = self._run_git("-c", "core.quotepath=off", "log", "--numstat", "--pretty=format:")
         numstat = []
 
         for line in lines:

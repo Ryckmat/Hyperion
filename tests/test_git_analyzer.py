@@ -1,5 +1,7 @@
 """Tests pour hyperion.core.git_analyzer."""
 
+import subprocess
+
 import pytest
 
 from hyperion.core.git_analyzer import GitAnalyzer
@@ -231,3 +233,34 @@ def test_should_ignore_file(analyzer):
     # On teste juste que la méthode fonctionne
     result = analyzer._should_ignore("src/module.py")
     assert isinstance(result, bool)
+
+
+def test_stats_with_hidden_renamed_and_accented_files(tmp_path):
+    """Fichiers cachés, renommages et accents sont comptés sous leur vrai chemin."""
+
+    def git(*args):
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+        subprocess.run(
+            ["git", "-C", str(tmp_path), *identity, "-c", "commit.gpgsign=false", *args],
+            check=True,
+            capture_output=True,
+        )
+
+    git("init", "-q")
+    for name in ("src/old/a.py", ".github/ci.yml", ".gitignore", "docs/résumé.md"):
+        file = tmp_path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("contenu\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "ajout")
+    git("mv", "src/old/a.py", "src/a.py")
+    git("commit", "-qm", "renommage")
+
+    analyzer = GitAnalyzer(str(tmp_path))
+    numstat = analyzer.repo.get_numstat()
+    paths = {path for path, _ in analyzer._calculate_hotspots(numstat)}
+
+    # .github/ est dans ignore_prefixes (config/filters.yaml)
+    assert paths == {"src/old/a.py", "src/a.py", ".gitignore", "docs/résumé.md"}
+    assert {d["dir"] for d in analyzer._stats_by_directory(numstat)} == {"src", "docs", "<root>"}
+    assert {e["ext"] for e in analyzer._stats_by_extension(numstat)} == {".py", ".md", "<noext>"}
