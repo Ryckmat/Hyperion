@@ -450,7 +450,6 @@ Quality Metrics:
         # 1. Essayer dans le dossier parent de data
         possible_paths = [
             Path.home() / "Documents" / repo_name,
-            Path(f"/tmp/{repo_name}"),
             REPOS_DIR.parent / repo_name,
             Path(f"./{repo_name}"),
         ]
@@ -465,7 +464,7 @@ Quality Metrics:
         """Génère un ID unique pour un point."""
         # Hash repo_name + index
         text = f"{repo_name}_{index}"
-        hash_value = hashlib.md5(text.encode()).hexdigest()
+        hash_value = hashlib.md5(text.encode(), usedforsecurity=False).hexdigest()
         # Convertir en int (premiers 8 bytes)
         return int(hash_value[:16], 16) % (2**63)
 

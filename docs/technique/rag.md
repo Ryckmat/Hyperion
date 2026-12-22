@@ -14,7 +14,7 @@ hyperion profile /chemin/vers/depot
 python3 scripts/maintenance/ingest_rag.py --repo mon-projet --repo-path /chemin/vers/depot
 ```
 
-Sans `--repo-path`, le code est cherché dans `~/Documents`, `/tmp`, `data/` et le dossier courant, sous le nom du dépôt. S'il n'est pas trouvé, seul le profil est indexé.
+Sans `--repo-path`, le code est cherché dans `~/Documents`, `data/` et le dossier courant, sous le nom du dépôt. S'il n'est pas trouvé, seul le profil est indexé.
 
 Pour mettre à jour un dépôt, ajouter `--clear` : sans cette option, d'anciens chunks peuvent rester si le dépôt a rétréci.
 
