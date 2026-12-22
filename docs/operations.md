@@ -1,91 +1,94 @@
 ---
 title: "Exploitation"
 toc: true
-description: "Runbook Hyperion : démarrage, arrêt, contrôles, diagnostic et reprise après incident."
+description: "Runbook Hyperion : démarrage, contrôles, diagnostic, incidents, maintenance et reprise."
 weight: 2
 ---
 
 ## Démarrage et arrêt
 
 ```bash
-./scripts/docker/hyperion-docker.sh --profile full        # démarrer tous les services
-./scripts/docker/hyperion-docker.sh --action status       # état des conteneurs
-./scripts/docker/hyperion-docker.sh --action down         # tout arrêter
-./scripts/docker/hyperion-docker.sh --action restart --service hyperion-api
+./scripts/docker/hyperion-docker.sh --profile full                            # démarrer
+./scripts/docker/hyperion-docker.sh --profile full --action status            # état
+./scripts/docker/hyperion-docker.sh --action restart --service hyperion-api   # redémarrer l'API
+./scripts/docker/hyperion-docker.sh --profile full --action down              # arrêter
 ```
 
-Démarrage sans Docker (API seule, services externes déjà lancés) :
+L'API seule, avec des services déjà lancés :
 
 ```bash
 hyperion server --host 0.0.0.0 --port 8000
 ```
 
+L'API n'a pas d'authentification : `0.0.0.0` l'ouvre à tout le réseau local.
+
 ## Contrôles
 
 | Contrôle | Commande | Attendu |
 |---|---|---|
-| API | `curl -s localhost:8000/api/health` | `"status": "healthy"` |
-| Moteurs code | `curl -s localhost:8000/api/v2/health` | statut sans erreur Neo4j |
-| Services | `hyperion status` | tous en OK |
-| Qualité RAG | `curl -s localhost:8000/api/quality/alerts` | aucune alerte active |
-| Neo4j | `curl -s localhost:7474` | réponse HTTP 200 |
-| Qdrant | `curl -s localhost:6333/collections` | collection `hyperion_repos` présente |
-| Ollama | `curl -s localhost:11434/api/tags` | modèle configuré listé |
+| Tous les services | `hyperion status` | Quatre lignes en OK |
+| API | `curl -s localhost:8000/api/health` | `"status":"healthy"` et `"neo4j":"ok"` |
+| Alertes qualité | `curl -s localhost:8000/api/quality/alerts` | Liste vide |
+| Index du chat | `curl -s localhost:6333/collections/hyperion_repos` | `points_count` supérieur à 0 |
+| Modèle | `curl -s localhost:11434/api/tags` | Valeur de `OLLAMA_MODEL` présente |
 
 ## Diagnostic
 
-Toujours dans cet ordre : API, puis Neo4j, puis Qdrant, puis Ollama. Un service en panne en aval explique souvent l'erreur vue en amont.
+Commencer par `hyperion status` : un service arrêté explique la plupart des erreurs de l'API.
 
 ```bash
-./scripts/docker/hyperion-docker.sh --action logs --follow    # logs des conteneurs
-tail -f logs/hyperion_$(date +%Y%m%d).log | jq .             # logs applicatifs
+./scripts/docker/hyperion-docker.sh --action logs --follow --service hyperion-api
+tail -f logs/hyperion_*.log
 ```
 
-**Chercher une requête précise** : chaque log porte un `request_id` et un `correlation_id`.
+Chaque réponse porte un en-tête `X-Request-ID`. Il figure dans le champ `request_id` de tous les logs de la requête :
 
 ```bash
-grep '"request_id": "<id>"' logs/hyperion_*.log | jq .
+grep "<identifiant>" logs/hyperion_*.log
 ```
 
 ## Incidents
 
-**API en 500 sur `/api/v2/*`**
-1. `curl -s localhost:7474` : si Neo4j ne répond pas, `./scripts/docker/hyperion-docker.sh --action restart --service neo4j`.
-2. Vérifier `NEO4J_URI`, `NEO4J_USER` et `NEO4J_PASSWORD=***REDACTED***` dans `.env`.
-3. Relancer la requête. Les connexions sont fermées à chaque appel, aucun nettoyage n'est nécessaire.
+**`/api/v2/*` en 500**
 
-**Chat qui ne répond pas ou très lent**
-1. `curl -s localhost:11434/api/tags` : le modèle de `OLLAMA_MODEL` doit apparaître.
-2. Modèle absent : `docker exec -it hyperion-ollama ollama pull <modele>`.
-3. Toujours lent : passer à un modèle plus léger dans `.env`, puis redémarrer `hyperion-api`. Les appels LLM n'ont pas de timeout : une requête bloquée occupe un worker jusqu'à sa fin.
+1. Si `hyperion status` signale Neo4j indisponible, lancer `./scripts/docker/hyperion-docker.sh --profile full --action restart --service neo4j`.
+2. Vérifier `NEO4J_URI`, `NEO4J_USER` et `NEO4J_PASSWORD` dans `.env`.
+3. Neo4j garde le mot de passe de son premier démarrage : changer `.env` ensuite ne suffit pas.
 
-**Réponses du chat vides ou hors sujet**
-1. `curl -s localhost:6333/collections/hyperion_repos` : vérifier que la collection contient des points.
-2. Collection vide : réindexer avec `python3 scripts/maintenance/ingest_rag.py --repo <repo> --clear`.
+**`/api/v2/*` répond sans résultat**
 
-**Alerte qualité active**
-1. `curl -s localhost:8000/api/quality/trends?days=7` pour situer la dérive.
-2. Lancer l'évaluation : `hyperion eval --suite eval/suites/core.yaml`, puis comparer aux seuils de [slo](slo).
+Le graphe de code est vide : `python3 scripts/maintenance/ingest_code.py /chemin/vers/depot --name <depot>`.
 
-**Échec d'import au démarrage (`bcrypt`, `pyotp`, `jwt`, `xgboost`)**
-Dépendance manquante : `pip install -r requirements.txt`. Ne jamais contourner, le module d'authentification refuse volontairement de démarrer sans elles.
+**Chat lent ou bloqué**
+
+1. Vérifier que le modèle est présent, sinon `docker exec -it hyperion-ollama ollama pull <modele>`.
+2. Redémarrer l'API. Un appel au LLM n'a pas de délai maximal.
+3. Si cela revient, choisir un modèle plus petit dans `.env`.
+
+**Chat hors sujet ou sans source**
+
+1. Vérifier que l'index contient des points, avec le contrôle ci-dessus.
+2. Vérifier le nom du dépôt, casse comprise.
+3. Réindexer : `python3 scripts/maintenance/ingest_rag.py --repo <depot> --repo-path /chemin/vers/depot --clear`.
+
+**Alerte qualité**
+
+1. Situer la baisse : `curl -s "localhost:8000/api/quality/trends?days=7"`.
+2. Lancer `hyperion eval --repo <depot>` et comparer aux [objectifs](slo).
 
 ## Maintenance
 
-| Fréquence | Action | Commande |
-|---|---|---|
-| Quotidienne | Contrôles ci-dessus | voir tableau |
-| Hebdomadaire | Évaluation RAG | `hyperion eval --suite eval/suites/core.yaml` |
-| Hebdomadaire | Fichiers temporaires | `python3 scripts/cleanup.py` |
-| Après analyse d'un nouveau dépôt | Ingestion Neo4j + RAG | `hyperion ingest ...` puis `ingest_rag.py --repo <repo>` |
-| Mensuelle | Purge des anciens logs | `find logs/ -name "*.log" -mtime +30 -delete` |
+| Quand | Action |
+|---|---|
+| Après des commits sur un dépôt suivi | Relancer profil, ingestion et indexation |
+| Chaque semaine | `hyperion eval --repo <depot>` |
+| Chaque mois | `find logs/ -name "*.log" -mtime +30 -delete` |
 
 ## Sauvegarde et reprise
 
-Les données reconstructibles (profils, index Qdrant, graphe Neo4j) se régénèrent depuis les dépôts sources avec le workflow de l'[accueil](./). À sauvegarder réellement :
+Profils, index et graphes se reconstruisent depuis les dépôts Git. À sauvegarder :
 
-- `.env` (secrets)
-- `modeles/` (modèles de référence)
-- `audit/hyperion_audit.jsonl` (traçabilité)
+- `.env`, qui contient le mot de passe Neo4j ;
+- `data/quality_metrics.db`, pour garder l'historique de qualité.
 
-Reprise : restaurer ces trois éléments, démarrer les services, puis relancer profil, ingestion et indexation pour chaque dépôt.
+Pour reprendre : restaurer ces fichiers, démarrer les services, puis refaire le workflow de l'[accueil](./) pour chaque dépôt.

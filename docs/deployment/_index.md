@@ -1,339 +1,85 @@
 ---
-title: "Déploiement Docker Hyperion"
+title: "Déploiement"
 toc: true
-description: "Hyperion offre une solution de containerisation complète avec Docker et Docker Compose, permettant un déploiement simplifié et robuste de l'ensemble de la..."
-weight: 1
+description: "Lancer Hyperion et ses services avec Docker, ou avec le script sans conteneur pour l'API."
+weight: 7
 ---
 
-## Vue d'ensemble
-
-Hyperion offre une solution de containerisation complète avec Docker et Docker Compose, permettant un déploiement simplifié et robuste de l'ensemble de la stack.
-
-## 📋 Prérequis
-
-- **Docker** : 20.10+
-- **Docker Compose** : 2.0+
-- **Système** : Linux, macOS, Windows (WSL2)
-- **RAM** : 8GB minimum, 16GB recommandé
-- **Stockage** : 10GB libre minimum
-- **GPU** : Optionnel (accélération CUDA)
-
-## 🚀 Démarrage Rapide
-
-### 1. Orchestrateur Principal
+## Avec Docker
 
 ```bash
-# Lancement complet automatique
-./scripts/docker/hyperion-docker.sh --action up --profile core
-
-# Vérification du statut
-./scripts/docker/hyperion-docker.sh --action status
-
-# Accès aux logs
-./scripts/docker/hyperion-docker.sh --action logs hyperion-api
+cp .env.example .env                                     # renseigner NEO4J_PASSWORD
+./scripts/docker/hyperion-docker.sh --action setup       # télécharger le modèle
+./scripts/docker/hyperion-docker.sh --profile full       # démarrer
 ```
 
-### 2. Profils Disponibles
+| Profil | Services |
+|---|---|
+| `core` | Qdrant, Ollama et l'API |
+| `full` | `core`, Neo4j, dashboard et Open WebUI |
 
-#### Core (Recommandé pour débuter)
-Services essentiels : API, Qdrant, Ollama
-```bash
-./scripts/docker/hyperion-docker.sh --action up --profile core
-```
+| Service | Port |
+|---|---|
+| API | 8000 |
+| Qdrant | 6333 et 6334 |
+| Ollama | 11434 |
+| Neo4j | 7474 pour le navigateur, 7687 pour le pilote |
+| Dashboard | 3000 |
+| Open WebUI | 3001 |
 
-#### Full (Stack complète)
-Tous les services : Core + Neo4j + Dashboard + WebUI
-```bash
-./scripts/docker/hyperion-docker.sh --action up --profile full
-```
+Ces ports sont ouverts sur toutes les interfaces, et l'API, le dashboard et Open WebUI n'ont pas d'authentification. Sur un réseau partagé, les fermer avec un pare-feu.
 
-## 🏗️ Architecture des Services
+### Options du script
 
-```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│ hyperion-api    │ ── │   qdrant        │ ── │   ollama        │
-│ (FastAPI)       │    │ (Vectors)       │    │   (LLM)         │
-│ Port: 8000      │    │ Port: 6333      │    │ Port: 11434     │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-         │
-         └─────────────┬──────────────────────────────────┐
-                       │                                  │
-               ┌─────────────┐                   ┌─────────────┐
-               │    neo4j    │                   │ hyperion-   │
-               │ (Graph DB)  │                   │ dashboard   │
-               │ Port: 7474  │                   │ Port: 3000  │
-               └─────────────┘                   └─────────────┘
-```
+| Option | Effet |
+|---|---|
+| `--action` | `up` (défaut), `down`, `restart`, `logs`, `status`, `build` ou `setup` |
+| `--profile` | `core` (défaut) ou `full` |
+| `--service` | Cibler un service de `docker-compose.yml` |
+| `--build` | Reconstruire les images avant de démarrer |
+| `--follow` | Suivre les logs, avec `--action logs` |
 
-## ⚙️ Services Détaillés
+### Réglages
 
-### hyperion-api
-- **Description** : API principale FastAPI
-- **Port** : 8000
-- **Health Check** : `http://localhost:8000/api/health`
-- **Documentation** : `http://localhost:8000/docs`
+Dans les conteneurs, l'API lit de `.env` : `NEO4J_PASSWORD`, `OLLAMA_MODEL`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS` et `LLM_TOP_K`. Les autres valeurs sont fixées dans `docker-compose.yml`. `LLM_TOP_K` y vaut 5 par défaut, au lieu de 1 hors Docker.
 
-### qdrant
-- **Description** : Base de données vectorielle pour RAG
-- **Port** : 6333
-- **Dashboard** : `http://localhost:6333/dashboard`
+Pour utiliser un GPU, activer le bloc `deploy` du service `ollama` dans ce fichier.
 
-### ollama
-- **Description** : Serveur LLM local
-- **Port** : 11434
-- **Modèles** : llama3.2:1b, llama3.1:8b, qwen2.5:14b
+Si `NEO4J_PASSWORD` est absent, un mot de passe connu de tous est utilisé : le définir avant le premier démarrage.
 
-### neo4j (Profile full)
-- **Description** : Base de données graphe
-- **Ports** : 7474 (HTTP), 7687 (Bolt)
-- **Browser** : `http://localhost:7474`
-- **Credentials** : neo4j/password
+### Analyser un dépôt
 
-### hyperion-dashboard (Profile full)
-- **Description** : Interface React
-- **Port** : 3000
-
-## 📂 Volumes et Persistance
-
-```
-./data/              # Données Hyperion
-├── repositories/    # Repos analysés
-├── ml/             # Modèles ML
-└── logs/           # Logs applicatifs
-
-./qdrant_data/      # Base vectorielle
-./neo4j_data/       # Base graphe
-./ollama_data/      # Modèles LLM
-```
-
-## 🔧 Configuration
-
-### Variables d'Environnement
-
-Créer un fichier `.env` :
-```env
-# Qdrant Configuration
-QDRANT_HOST=qdrant
-QDRANT_PORT=6333
-
-# Ollama Configuration
-OLLAMA_BASE_URL=http://ollama:11434
-OLLAMA_MODEL=llama3.2:1b
-
-# Neo4j Configuration
-NEO4J_URI=bolt://neo4j:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=password
-
-# API Configuration
-HYPERION_API_PORT=8000
-HYPERION_DATA_DIR=/app/data
-```
-
-### Personnalisation docker-compose.yml
-
-```yaml
-# Ajouter des variables d'environnement
-services:
-  hyperion-api:
-    environment:
-      - CUSTOM_VAR=value
-
-# Modifier les ports
-  hyperion-api:
-    ports:
-      - "8080:8000"  # Port personnalisé
-```
-
-## 🧪 Tests et Validation
-
-### Test Standalone
-```bash
-./scripts/docker/test-standalone.sh
-```
-
-Ce script teste :
-- ✅ Build de l'image Docker
-- ✅ CLI Hyperion fonctionnelle
-- ✅ Imports Python
-- ✅ API accessible
-
-### Tests Manuels
-```bash
-# Health check
-curl http://localhost:8000/api/health
-
-# Test chat RAG
-curl -X POST http://localhost:8000/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{"question":"Hello","repo":"test"}'
-
-# Vérifier Qdrant
-curl http://localhost:6333/health
-```
-
-## 🎯 Cas d'Usage
-
-### Développement Local
-```bash
-# Mode core pour le développement
-./scripts/docker/hyperion-docker.sh --action up --profile core
-
-# Reload du code en développement
-docker compose restart hyperion-api
-```
-
-### Production
-```bash
-# Mode full pour la production
-./scripts/docker/hyperion-docker.sh --action up --profile full
-
-# Monitoring des logs
-./scripts/docker/hyperion-docker.sh --action logs --follow
-```
-
-### Analyse de Repository
-```bash
-# Analyser un repository
-./scripts/docker/analyze-repo.sh /path/to/repo
-
-# Avec modules spécifiques
-./scripts/docker/analyze-repo.sh /path/to/repo --modules v2,rag
-```
-
-## 🔍 Dépannage
-
-### Problèmes Courants
-
-#### Port déjà utilisé
-```bash
-# Identifier les processus
-lsof -i :8000
-sudo kill -9 <PID>
-```
-
-#### Services ne démarrent pas
-```bash
-# Vérifier les logs
-./scripts/docker/hyperion-docker.sh --action logs hyperion-api
-
-# Reconstruire les images
-./scripts/docker/hyperion-docker.sh --action build --no-cache
-```
-
-#### Problèmes de volumes
-```bash
-# Nettoyer les volumes
-docker volume prune
-
-# Recréer les volumes
-./scripts/docker/hyperion-docker.sh --action down --volumes
-./scripts/docker/hyperion-docker.sh --action up --profile core
-```
-
-### Logs Détaillés
+`REPOSITORIES_DIR` désigne le dossier qui contient les dépôts. L'API le voit sous `/mnt/repositories`, en lecture seule. Le définir dans `.env`, puis :
 
 ```bash
-# Tous les services
-docker compose logs -f
-
-# Service spécifique
-docker compose logs -f hyperion-api
-
-# Avec horodatage
-docker compose logs -f -t
+./scripts/docker/analyze-repo.sh /chemin/vers/depot
 ```
 
-## 📊 Monitoring
+| Option | Effet |
+|---|---|
+| `--modules` | `v1` (profil), `v2` (code), `rag` (chat) ou `all`, séparés par des virgules |
+| `--skip-start` | Ne pas démarrer les services |
 
-### Métriques Système
+Le script démarre le profil `full` si l'API ne répond pas. Le module `v2` a besoin de Neo4j.
+
+Le conteneur écrit dans `data/` et `logs/` avec l'UID 1000. Si l'utilisateur de la machine en a un autre, donner à cet UID le droit d'écrire dans ces deux dossiers.
+
+## Sans conteneur pour l'API
+
+`scripts/deploy/hyperion_master.sh` enchaîne profil, ingestion, indexation et démarrage de l'API, avec les services installés sur la machine. Il utilise `sudo` pour les démarrer.
+
 ```bash
-# Utilisation des containers
-docker stats
-
-# Espace disque
-docker system df
+./scripts/deploy/hyperion_master.sh --auto --repo /chemin/vers/depot
 ```
 
-### Health Checks Automatiques
+| Option | Effet |
+|---|---|
+| `--auto` | Ne poser aucune question |
+| `--repo` | Dépôt à analyser |
+| `--modules` | `v1` (profil), `v2` (code), `rag` (chat) ou `all` |
+| `--setup-model` | Choisir le modèle et l'écrire dans `.env` |
+| `--skip-verification` | Ne pas vérifier les services |
+| `--no-dashboard` | Ne lancer ni l'API ni le dashboard |
+| `--no-openwebui` | Ne pas lancer Open WebUI |
 
-Les services incluent des health checks automatiques :
-- **hyperion-api** : Test de l'endpoint `/api/health`
-- **qdrant** : Test du port 6333
-- **ollama** : Test du port 11434
-
-## 🚀 Mise à l'Échelle
-
-### Réplication Services
-```yaml
-# Dans docker-compose.yml
-services:
-  hyperion-api:
-    deploy:
-      replicas: 3
-```
-
-### Load Balancer
-```yaml
-services:
-  nginx:
-    image: nginx:alpine
-    ports:
-      - "80:80"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf
-```
-
-## 🔒 Sécurité
-
-### Bonnes Pratiques
-- Changer les mots de passe par défaut
-- Utiliser des secrets Docker
-- Limiter l'exposition des ports
-- Utiliser des utilisateurs non-root
-
-### Exemples
-```yaml
-# Secrets
-secrets:
-  neo4j_password:
-    file: ./secrets/neo4j_password.txt
-
-services:
-  neo4j:
-    secrets:
-      - neo4j_password
-```
-
-## 📈 Performance
-
-### Optimisations
-- Utiliser des volumes nommés pour la performance
-- Configurer la mémoire selon la charge
-- Activer le support GPU si disponible
-
-```yaml
-# Support GPU
-services:
-  ollama:
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-```
-
-## 🆘 Support
-
-Pour toute question sur le déploiement Docker :
-
-1. **Documentation** : Ce guide et `/docs`
-2. **Logs** : `./scripts/docker/hyperion-docker.sh --action logs`
-3. **Tests** : `./scripts/docker/test-standalone.sh`
-4. **Issues** : GitHub repository
-
----
-
-**Hyperion** - Docker-Ready Enterprise Platform
+`./scripts/setup/setup_hyperion.sh` installe ces services, par menu.

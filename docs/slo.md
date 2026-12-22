@@ -1,65 +1,63 @@
 ---
 title: "Objectifs de service"
 toc: true
-description: "Indicateurs (SLI), objectifs (SLO) et seuils d'alerte d'Hyperion, alignés sur la suite d'évaluation RAG."
+description: "Indicateurs, objectifs et seuils d'Hyperion, alignés sur la suite d'évaluation RAG."
 weight: 3
 ---
 
 ## Principes
 
-- Un **SLI** est une mesure (latence, taux de succès), un **SLO** est l'objectif fixé sur cette mesure.
-- Chaque SLO a un seuil **d'alerte** (dégradation) et un seuil **critique** (intervention immédiate).
-- Les seuils qualité RAG sont ceux de `eval/suites/core.yaml` : la documentation et l'évaluation restent alignées.
-- Fenêtre de mesure par défaut : 7 jours glissants.
+- Un **SLI** est une mesure, un **SLO** est l'objectif fixé sur cette mesure.
+- Hyperion tourne en local : les objectifs couvrent les heures d'utilisation, sans astreinte.
+- Ces seuils se comparent à la main. Seules les alertes du dernier tableau sont automatiques.
+
+## Qualité et latence du chat
+
+Seuils de `eval/suites/core.yaml`, mesurés par `hyperion eval`.
+
+| SLI | SLO | Critique |
+|---|---|---|
+| `latency_ms` | 5000 au plus | au-delà de 10000 |
+| `confidence_score` | 0.7 au moins | sous 0.5 |
+| `hallucination_rate` | 0.2 au plus | au-delà de 0.5 |
+
+`GET /api/quality/metrics` donne les mêmes mesures sur l'usage réel. Il exprime les taux en pourcentage.
 
 ## Disponibilité
 
-| SLI | Mesure | SLO | Alerte | Critique |
-|---|---|---|---|---|
-| API disponible | `GET /api/health` en 200 | 99 % | < 99 % | < 95 % |
-| Moteurs code disponibles | `GET /api/v2/health` sans erreur Neo4j | 99 % | < 99 % | < 95 % |
-| Chat disponible | `POST /api/chat` hors erreur 5xx | 98 % | < 98 % | < 90 % |
+| SLI | Mesure | SLO |
+|---|---|---|
+| API | `GET /api/health` répond 200 | 99 % |
+| Graphe de code | `/api/v2/*` hors erreur 5xx | 99 % |
+| Chat | `POST /api/chat` sans `"performance": "error"` | 98 % |
 
-Hyperion tourne en local : ces objectifs couvrent les heures d'utilisation, pas une astreinte 24/7.
+Aucun outil ne calcule encore ces taux : les relever dans les logs, qui contiennent le code et la durée de chaque requête.
 
-## Latence
+## Alertes automatiques
 
-| SLI | Mesure | SLO | Alerte | Critique |
-|---|---|---|---|---|
-| Réponse chat RAG | `latency_ms` (p95) | < 5 s | > 5 s | > 10 s |
-| Requête graphe Neo4j | endpoints `/api/v2/*` (p95) | < 1 s | > 1 s | > 3 s |
-| Health check | `/api/health` (p95) | < 500 ms | > 500 ms | > 2 s |
+Calculées après chaque réponse sur la dernière heure, et lisibles par `GET /api/quality/alerts`.
 
-## Qualité des réponses RAG
-
-| SLI | Source | SLO | Alerte | Critique |
-|---|---|---|---|---|
-| Confiance | `confidence_score` | ≥ 0.7 | < 0.7 | < 0.5 |
-| Couverture des sources | `source_coverage` | ≥ 0.6 | < 0.6 | < 0.3 |
-| Taux d'hallucination | `hallucination_rate` | ≤ 0.2 | > 0.2 | > 0.5 |
-| Pertinence | `relevance_score` | ≥ 0.7 | < 0.7 | < 0.5 |
-
-Mesure en continu via `GET /api/quality/metrics`, et hors ligne via :
-
-```bash
-hyperion eval --suite eval/suites/core.yaml
-```
+| Alerte | Seuil | Réponses minimum |
+|---|---|---|
+| `HIGH_HALLUCINATION_RATE` | plus de 25 % | 5 |
+| `HIGH_REJECTION_RATE` | plus de 15 % | 5 |
+| `LOW_CONFIDENCE` | confiance moyenne sous 0.6 | 5 |
+| `SLOW_VALIDATION` | validation au-delà d'une seconde | 3 |
 
 ## Qualité du code
 
-| SLI | Mesure | SLO |
+| Contrôle | Objectif | Bloquant en CI |
 |---|---|---|
-| Tests | `python3 -m pytest` | 100 % réussis |
-| Typage | `python3 -m mypy src/` | 0 erreur |
-| Lint et format | `ruff check`, `black --check` | 0 erreur |
-| Secrets | gitleaks en CI | 0 fuite |
+| Tests | 100 % réussis | oui |
+| black et ruff | 0 erreur | oui |
+| gitleaks | 0 secret | oui |
+| mypy | 0 erreur | non |
+| bandit | à relire | non |
 
-Ces contrôles bloquent la fusion d'une MR, sauf mypy et bandit qui tournent en non bloquant dans la CI.
+## Réaction
 
-## Réaction aux dépassements
-
-| Niveau | Action |
+| Situation | Action |
 |---|---|
-| Alerte | Analyser dans la semaine : tendance via `/api/quality/trends`, puis évaluation complète |
-| Critique | Appliquer le runbook [operations](operations) sans attendre |
-| Dépassement répété | Revoir le seuil ou ouvrir un chantier d'amélioration (modèle, indexation, prompts) |
+| SLO manqué | Regarder `/api/quality/trends`, puis lancer une évaluation |
+| Seuil critique | Appliquer le [runbook](operations) |
+| Dépassement répété | Changer de modèle, augmenter `LLM_TOP_K` ou réindexer |
