@@ -238,7 +238,9 @@ class GitAnalyzer:
 
         Exemples :
         - "a/{old => new}/b.py" → "a/new/b.py"
+        - "a/{old => }/b.py" → "a/b.py"
         - "old => new" → "new"
+        - "./.github/ci.yml" → ".github/ci.yml"
         """
         path = path.replace("\\", "/").strip()
 
@@ -246,8 +248,11 @@ class GitAnalyzer:
         if " => " in path:
             path = re.sub(r"\{([^{}]*?)\s*=>\s*([^{}]*?)\}", r"\2", path)
             path = path.split(" => ")[-1]
+            # Un côté vide laisse un double slash : a/{old => }/b
+            path = re.sub(r"/{2,}", "/", path)
 
-        return path.lstrip("./")
+        # Retirer "./" et "/" en tête, sans toucher au point des fichiers cachés
+        return re.sub(r"^(?:\.?/)+", "", path)
 
     def _should_ignore(self, path: str) -> bool:
         """Vérifie si un fichier doit être ignoré selon les filtres."""

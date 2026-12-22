@@ -143,10 +143,44 @@ tests/
 ├── api/                    # Tests API Gateway
 ├── architecture/           # Tests architecture
 ├── integration/            # Tests intégration
+├── properties/             # Tests de propriétés (Hypothesis)
 ├── rag/                   # Tests RAG
 ├── unit/                  # Tests unitaires
 └── validation/            # Tests validation
 ```
+
+### 4. **Hypothesis - Tests de Propriétés**
+
+Un test classique vérifie un exemple. Un test de propriété énonce une règle, et Hypothesis
+cherche un contre-exemple parmi des centaines d'entrées générées, puis le réduit au plus simple.
+
+```python
+@given(st.lists(issue_types), issue_types)
+def test_pylint_score_is_bounded_and_decreasing(types, extra):
+    score = code_metrics._score_pylint([_pylint(t) for t in types])
+    worse = code_metrics._score_pylint([_pylint(t) for t in [*types, extra]])
+
+    assert 0 <= worse <= score <= 100
+```
+
+À utiliser pour les fonctions pures : scores bornés, normalisation, validation d'entrées.
+Quand Hypothesis trouve un bug, ajouter le cas avec `@example(...)` pour le rejouer à chaque fois.
+
+#### Commandes Essentielles
+```bash
+# Profil par défaut, inclus dans la suite complète et la CI
+python3 -m pytest tests/properties
+
+# Recherche longue, après une modification sensible
+python3 -m pytest tests/properties --hypothesis-profile=approfondi
+
+# Exécution symbolique avec CrossHair, sur les calculs de score (hors CI)
+pip install -e ".[verification]"
+python3 -m pytest tests/properties/test_scores_properties.py --hypothesis-profile=crosshair
+```
+
+CrossHair explore les chemins du code avec un solveur au lieu de tirer des valeurs au hasard.
+Un test réussi signifie qu'aucun contre-exemple n'a été trouvé, pas que la propriété est prouvée.
 
 ---
 
