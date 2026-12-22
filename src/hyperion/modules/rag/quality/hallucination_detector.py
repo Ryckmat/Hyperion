@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 
 from sentence_transformers import util
 
+from hyperion.__version__ import __version__
+
 logger = logging.getLogger(__name__)
 
 
@@ -233,7 +235,7 @@ class HallucinationDetector:
                 "recommendations": self._get_recommendations(confidence, flags),
                 "semantic_consistency": round(semantic_consistency, 3),
                 "analysis_metadata": {
-                    "detector_version": "2.8.0",
+                    "detector_version": __version__,
                     "context_chunks_analyzed": len(context_chunks),
                     "answer_length": len(answer),
                 },

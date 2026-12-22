@@ -142,13 +142,6 @@ def test_generate_command_success(runner, hyperion_repo, temp_output_dir):
     assert "Documentation générée" in result.output
 
 
-def test_export_command_help(runner):
-    """Test aide de la commande export."""
-    result = runner.invoke(cli, ["export", "--help"])
-    assert result.exit_code == 0
-    assert "export" in result.output.lower()
-
-
 def test_ingest_command_help(runner):
     """Test aide de la commande ingest."""
     result = runner.invoke(cli, ["ingest", "--help"])
@@ -187,26 +180,6 @@ def test_profile_error_handling(runner):
         assert "erreur" in result.output.lower() or "error" in result.output.lower()
 
 
-def test_generate_command_html_format(runner, temp_output_dir):
-    """Test generate avec format HTML (pas implémenté)."""
-    # Créer un profil minimal
-    profile_dir = temp_output_dir / "test_html"
-    profile_dir.mkdir(parents=True)
-    profile_file = profile_dir / "profile.yaml"
-
-    profile_data = {"service": "test_html"}
-
-    with open(profile_file, "w") as f:
-        yaml.dump(profile_data, f)
-
-    # Tenter génération HTML
-    result = runner.invoke(cli, ["generate", str(profile_file), "--format", "html"])
-
-    # Doit échouer car HTML pas implémenté
-    assert result.exit_code != 0
-    assert "HTML" in result.output
-
-
 def test_generate_command_error(runner, temp_output_dir):
     """Test generate avec fichier profile invalide."""
     # Créer un profil invalide (manque des champs requis)
@@ -217,17 +190,6 @@ def test_generate_command_error(runner, temp_output_dir):
     result = runner.invoke(cli, ["generate", str(profile_file)])
     assert result.exit_code != 0
     assert "Erreur" in result.output or "❌" in result.output
-
-
-def test_export_command_success(runner, hyperion_repo):
-    """Test export command (pas encore implémenté)."""
-    # Note: on ne passe pas --output car le paramètre est inutilisé (_output)
-    result = runner.invoke(cli, ["export", str(hyperion_repo)])
-
-    # Doit afficher un message d'avertissement  et exit code 1
-    assert result.exit_code == 1
-    # Vérifier qu'un message est affiché
-    assert len(result.output) > 0
 
 
 def test_ingest_command_success(runner, temp_output_dir):

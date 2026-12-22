@@ -1,4 +1,4 @@
-# Pre-commit hooks for Hyperion v1.5
+# Pre-commit hooks for Hyperion
 # Install with: pre-commit install
 # Run manually: pre-commit run --all-files
 
@@ -41,10 +41,6 @@ repos:
         additional_dependencies:
           - types-PyYAML
           - types-requests
-          - types-psutil
-          - types-networkx
-          - types-qrcode
-          - pandas-stubs
         args: ['--ignore-missing-imports']
         exclude: '^(tests/|scripts/)'
 

@@ -9,10 +9,12 @@ Ce module orchestre la validation qualité en combinant :
 """
 
 import logging
-import os
 import time
 from datetime import datetime
 from typing import Any
+
+from hyperion.__version__ import __version__
+from hyperion.settings import settings
 
 from .confidence_scorer import ConfidenceScorer
 from .hallucination_detector import HallucinationDetector
@@ -41,16 +43,11 @@ class ResponseValidator:
         self.hallucination_detector = HallucinationDetector(embedding_model)
         self.confidence_scorer = ConfidenceScorer()
 
-        # Configuration des seuils (depuis variables d'environnement)
-        self.confidence_threshold = float(os.getenv("CONFIDENCE_THRESHOLD", "0.7"))
-        self.auto_reject_threshold = float(os.getenv("AUTO_REJECT_THRESHOLD", "0.3"))
-        self.hallucination_strict_mode = (
-            os.getenv("HALLUCINATION_DETECTION_STRICT", "false").lower() == "true"
-        )
-
-        # Configuration du mode de validation
-        self.validation_mode = os.getenv("VALIDATION_MODE", "flag")  # "flag" ou "reject"
-        self.enable_logging = os.getenv("ENABLE_QUALITY_LOGGING", "true").lower() == "true"
+        self.confidence_threshold = settings.confidence_threshold
+        self.auto_reject_threshold = settings.auto_reject_threshold
+        self.hallucination_strict_mode = settings.hallucination_detection_strict
+        self.validation_mode = settings.validation_mode
+        self.enable_logging = settings.enable_quality_logging
 
         # Statistiques de session
         self.session_stats: dict[str, Any] = {
@@ -138,7 +135,7 @@ class ResponseValidator:
                 ),
                 # Métadonnées
                 "validation_metadata": {
-                    "validator_version": "2.8.0",
+                    "validator_version": __version__,
                     "validation_time": validation_time,
                     "total_processing_time": processing_time,
                     "thresholds_used": {
@@ -383,7 +380,7 @@ class ResponseValidator:
                 "Contacter support technique si problème persiste",
             ],
             "validation_metadata": {
-                "validator_version": "2.8.0",
+                "validator_version": __version__,
                 "error": error_msg,
                 "fallback": True,
                 "answer_length": len(answer),

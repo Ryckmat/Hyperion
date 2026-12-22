@@ -7,9 +7,8 @@ des réponses pour monitoring et amélioration continue.
 
 import logging
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -172,15 +171,24 @@ class QualityMetricsTracker:
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
 
-                placeholders = ", ".join(["?" for _ in metrics_data.values()])
-                columns = ", ".join(metrics_data.keys())
-
                 cursor.execute(
-                    f"""
-                    INSERT INTO response_quality ({columns})
-                    VALUES ({placeholders})
+                    """
+                    INSERT INTO response_quality (
+                        question_hash, repo_filter, confidence, quality_grade, action,
+                        hallucination_detected, hallucination_severity, semantic_consistency,
+                        processing_time, validation_time, num_sources, avg_source_score,
+                        answer_length, question_length, primary_weakness, validator_version,
+                        answer_modified
+                    )
+                    VALUES (
+                        :question_hash, :repo_filter, :confidence, :quality_grade, :action,
+                        :hallucination_detected, :hallucination_severity, :semantic_consistency,
+                        :processing_time, :validation_time, :num_sources, :avg_source_score,
+                        :answer_length, :question_length, :primary_weakness, :validator_version,
+                        :answer_modified
+                    )
                 """,
-                    list(metrics_data.values()),
+                    metrics_data,
                 )
 
                 conn.commit()
@@ -213,23 +221,15 @@ class QualityMetricsTracker:
             if self._is_cache_valid() and cache_key in self._metrics_cache:
                 return self._metrics_cache[cache_key]
 
-            # Add small buffer to handle SQLite timestamp precision differences
-            since = datetime.now() - timedelta(hours=hours, seconds=1)
+            # SQLite enregistre les dates en UTC : la période se calcule aussi dans SQLite
+            params = {"period": f"-{hours} hours", "repo": repo or None}
 
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
 
-                # Construire clause WHERE
-                where_clause = "WHERE timestamp > ?"
-                params: list[Any] = [since]
-
-                if repo:
-                    where_clause += " AND repo_filter = ?"
-                    params.append(repo)
-
                 # Métriques principales
                 cursor.execute(
-                    f"""
+                    """
                     SELECT
                         COUNT(*) as total_responses,
                         AVG(confidence) as avg_confidence,
@@ -242,7 +242,8 @@ class QualityMetricsTracker:
                         AVG(validation_time) as avg_validation_time,
                         AVG(semantic_consistency) as avg_semantic_consistency
                     FROM response_quality
-                    {where_clause}
+                    WHERE timestamp >= datetime('now', :period)
+                        AND (:repo IS NULL OR repo_filter = :repo)
                 """,
                     params,
                 )
@@ -251,10 +252,11 @@ class QualityMetricsTracker:
 
                 # Distribution par grade qualité
                 cursor.execute(
-                    f"""
+                    """
                     SELECT quality_grade, COUNT(*)
                     FROM response_quality
-                    {where_clause}
+                    WHERE timestamp >= datetime('now', :period)
+                        AND (:repo IS NULL OR repo_filter = :repo)
                     GROUP BY quality_grade
                     ORDER BY COUNT(*) DESC
                 """,
@@ -265,10 +267,11 @@ class QualityMetricsTracker:
 
                 # Distribution par sévérité hallucinations
                 cursor.execute(
-                    f"""
+                    """
                     SELECT hallucination_severity, COUNT(*)
                     FROM response_quality
-                    {where_clause}
+                    WHERE timestamp >= datetime('now', :period)
+                        AND (:repo IS NULL OR repo_filter = :repo)
                     GROUP BY hallucination_severity
                     ORDER BY COUNT(*) DESC
                 """,
@@ -279,10 +282,11 @@ class QualityMetricsTracker:
 
                 # Top faiblesses
                 cursor.execute(
-                    f"""
+                    """
                     SELECT primary_weakness, COUNT(*) as count
                     FROM response_quality
-                    {where_clause}
+                    WHERE timestamp >= datetime('now', :period)
+                        AND (:repo IS NULL OR repo_filter = :repo)
                     GROUP BY primary_weakness
                     ORDER BY count DESC
                     LIMIT 5
@@ -348,20 +352,13 @@ class QualityMetricsTracker:
             Liste de points de données par jour
         """
         try:
-            since = datetime.now() - timedelta(days=days)
+            params = {"period": f"-{days} days", "repo": repo or None}
 
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
 
-                where_clause = "WHERE timestamp > ?"
-                params: list[Any] = [since]
-
-                if repo:
-                    where_clause += " AND repo_filter = ?"
-                    params.append(repo)
-
                 cursor.execute(
-                    f"""
+                    """
                     SELECT
                         DATE(timestamp) as date,
                         COUNT(*) as total_responses,
@@ -371,7 +368,8 @@ class QualityMetricsTracker:
                         AVG(processing_time) as avg_processing_time,
                         AVG(semantic_consistency) as avg_semantic_consistency
                     FROM response_quality
-                    {where_clause}
+                    WHERE timestamp >= datetime('now', :period)
+                        AND (:repo IS NULL OR repo_filter = :repo)
                     GROUP BY DATE(timestamp)
                     ORDER BY date
                 """,
@@ -411,20 +409,17 @@ class QualityMetricsTracker:
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
 
-                where_clause = "WHERE resolved = ?" if not resolved else ""
-                params = [False] if not resolved else []
-
                 cursor.execute(
-                    f"""
+                    """
                     SELECT
                         id, timestamp, alert_type, severity, message,
                         threshold_value, actual_value, resolved, resolved_at
                     FROM quality_alerts
-                    {where_clause}
+                    WHERE resolved = FALSE OR :resolved
                     ORDER BY timestamp DESC
                     LIMIT 50
                 """,
-                    params,
+                    {"resolved": resolved},
                 )
 
                 alerts = [

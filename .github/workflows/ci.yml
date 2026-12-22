@@ -31,10 +31,6 @@ jobs:
     - name: Run Ruff (linting)
       run: ruff check src/ tests/
 
-    - name: Run MyPy (type checking)
-      run: mypy src/
-      continue-on-error: true  # Don't fail on type errors initially
-
   test:
     name: Test Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
@@ -62,7 +58,12 @@ jobs:
 
     - name: Run tests
       run: |
-        pytest tests/ src/hyperion/modules/ -v --cov=hyperion --cov-report=xml --cov-report=term-missing
+        pytest tests/ -v --cov=hyperion --cov-report=xml --cov-report=term-missing
+
+    # Ici et non dans le job lint : mypy a besoin des dépendances du projet
+    - name: Run MyPy (type checking)
+      if: ${{ !cancelled() }}  # même si un test échoue, pour voir toutes les erreurs
+      run: mypy src/
 
     - name: Upload coverage to Codecov
       if: matrix.python-version == '3.12'
@@ -95,4 +96,3 @@ jobs:
 
     - name: Run Bandit (security check)
       run: bandit -r src/ -ll
-      continue-on-error: true

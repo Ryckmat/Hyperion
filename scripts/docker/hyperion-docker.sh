@@ -17,7 +17,6 @@ cd "$PROJECT_ROOT"
 PROFILE="core"  # core ou full
 ACTION="up"     # up, down, restart, logs, status
 SERVICE=""      # service spécifique
-REPO_PATH=""    # repository à analyser
 BUILD=false     # rebuild images
 FOLLOW_LOGS=false
 
@@ -48,16 +47,15 @@ section() {
 # Affichage aide
 show_help() {
   cat << 'EOF'
-🐳 HYPERION DOCKER v2.7 - Orchestrateur Docker Compose
+🐳 HYPERION DOCKER - Orchestrateur Docker Compose
 
 USAGE:
   ./scripts/docker/hyperion-docker.sh [OPTIONS]
 
 OPTIONS:
-  --action ACTION          Action à effectuer (up|down|restart|logs|status|build)
+  --action ACTION          Action à effectuer (up|down|restart|logs|status|build|setup)
   --profile PROFILE        Profil de services (core|full) - défaut: core
   --service SERVICE        Service spécifique à cibler
-  --repo PATH             Repository à analyser (monté dans /mnt/repositories)
   --build                 Rebuild les images avant démarrage
   --follow                Suivre les logs (avec --action logs)
   --help                  Afficher cette aide
@@ -116,10 +114,6 @@ parse_args() {
         ;;
       --service)
         SERVICE="$2"
-        shift 2
-        ;;
-      --repo)
-        REPO_PATH="$2"
         shift 2
         ;;
       --build)
@@ -501,7 +495,7 @@ check_health() {
 # Fonction principale
 main() {
   echo "============================================================"
-  echo "🐳 HYPERION DOCKER v2.7"
+  echo "🐳 HYPERION DOCKER"
   echo "============================================================"
 
   parse_args "$@"
@@ -542,7 +536,7 @@ main() {
   if [ "$ACTION" = "up" ]; then
     echo ""
     section "🎉 DÉMARRAGE TERMINÉ"
-    info "Stack Hyperion v2.7 opérationnelle!"
+    info "Stack Hyperion opérationnelle!"
     info "Utilisez '--action status' pour vérifier l'état"
     info "Utilisez '--action logs --follow' pour suivre les logs"
   fi

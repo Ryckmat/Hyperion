@@ -1,21 +1,26 @@
-"""Ingestion Neo4j v2 - Code Source avec Functions, Classes, Imports."""
+"""Ingestion du code source dans Neo4j : fichiers, fonctions, classes et imports."""
 
 from pathlib import Path
 
 from neo4j import GraphDatabase
 
 from hyperion.modules.understanding.code_extractor import CodeExtractor
+from hyperion.settings import (
+    NEO4J_DATABASE,
+    NEO4J_PASSWORD,
+    NEO4J_URI,
+    NEO4J_USER,
+)
 
 
 class Neo4jCodeIngester:
     """
-    Ingère le code source dans Neo4j v2.
+    Ingère le code source d'un dépôt dans Neo4j.
 
-    Crée le modèle de graphe manquant pour le code :
+    Crée le graphe interrogé par l'API `/api/v2` :
     - (:File)-[:CONTAINS]->(:Function)
     - (:File)-[:CONTAINS]->(:Class)
     - (:Class)-[:HAS_METHOD]->(:Function)
-    - (:Function)-[:CALLS]->(:Function) [TODO]
     - (:File)-[:IMPORTS]->(:Module)
 
     Example:
@@ -25,16 +30,16 @@ class Neo4jCodeIngester:
 
     def __init__(
         self,
-        uri: str = "bolt://localhost:7687",
-        user: str = "neo4j",
-        password: str = "hyperion123",
-        database: str = "neo4j",
+        uri: str | None = None,
+        user: str | None = None,
+        password: str | None = None,
+        database: str | None = None,
     ):
-        """Initialise la connexion Neo4j."""
-        self.uri = uri
-        self.user = user
-        self.password = password
-        self.database = database
+        """Initialise la connexion Neo4j (valeurs par défaut : `hyperion.settings`)."""
+        self.uri = uri or NEO4J_URI
+        self.user = user or NEO4J_USER
+        self.password = password or NEO4J_PASSWORD
+        self.database = database or NEO4J_DATABASE
 
         self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
         try:
@@ -288,11 +293,12 @@ class Neo4jCodeIngester:
             return {"functions": 0, "classes": 0, "files": 0, "methods": 0}
 
     def clear_repo(self, repo_name: str) -> None:
-        """Supprime toutes les données d'un repo."""
+        """Supprime le graphe de code d'un repo, sans toucher aux nœuds de son profil."""
         with self.driver.session(database=self.database) as session:
             session.run(
                 """
                 MATCH (n {repo: $repo})
+                WHERE n:File OR n:Function OR n:Class
                 DETACH DELETE n
             """,
                 repo=repo_name,

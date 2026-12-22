@@ -113,12 +113,12 @@ else
 fi
 
 # Vérifier si modèle déjà téléchargé
-if ollama list | grep -q "qwen2.5:32b"; then
-    echo "   ✅ Modèle qwen2.5:32b déjà téléchargé"
+MODEL="${OLLAMA_MODEL:-llama3.2:1b}"
+if ollama list | grep -q "$MODEL"; then
+    echo "   ✅ Modèle $MODEL déjà téléchargé"
 else
-    echo "   ⏳ Téléchargement qwen2.5:32b (~19 GB, 10-15 min)..."
-    echo "   💡 Si trop lent, Ctrl+C et utilise qwen2.5:14b à la place"
-    ollama pull qwen2.5:32b
+    echo "   ⏳ Téléchargement $MODEL..."
+    ollama pull "$MODEL"
     echo "   ✅ Modèle téléchargé"
 fi
 
@@ -131,7 +131,7 @@ echo ""
 echo "🐍 4. Installation dépendances Python..."
 echo ""
 
-cd /home/kortazo/Documents/Hyperion
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
 # PyTorch avec CUDA
 if python3 -c "import torch; torch.cuda.is_available()" 2>/dev/null; then
@@ -143,8 +143,8 @@ else
 fi
 
 # Autres dépendances
-echo "   ⏳ Installation requirements.txt..."
-pip install -r requirements.txt --break-system-packages --quiet
+echo "   ⏳ Installation du projet..."
+pip install -e . --break-system-packages --quiet
 echo "   ✅ Dépendances installées"
 
 echo ""
@@ -193,12 +193,12 @@ echo ""
 echo "🚀 Prochaines étapes :"
 echo ""
 echo "   # 1. Ingérer les données"
-echo "   python3 scripts/ingest_rag.py"
+echo "   python3 scripts/maintenance/ingest_rag.py"
 echo ""
 echo "   # 2. Tester le RAG"
-echo "   python3 scripts/test_rag.py"
+echo "   python3 scripts/dev/test_rag.py"
 echo ""
 echo "   # 3. Ou lancer le dashboard"
-echo "   python3 scripts/run_dashboard.py"
+echo "   python3 scripts/dev/run_dashboard.py"
 echo ""
 echo "============================================================"

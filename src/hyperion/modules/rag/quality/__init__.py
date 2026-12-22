@@ -16,5 +16,3 @@ from .hallucination_detector import HallucinationDetector
 from .response_validator import ResponseValidator
 
 __all__ = ["HallucinationDetector", "ConfidenceScorer", "ResponseValidator"]
-
-__version__ = "2.8.0"

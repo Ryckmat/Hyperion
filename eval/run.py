@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -15,7 +16,10 @@ from typing import Any, Dict, List, Optional
 import click
 import yaml
 
-from eval.metrics.reporter import EvaluationReporter, TestResult
+# Permet aussi l'appel direct : python eval/run.py
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from eval.metrics.reporter import EvaluationReporter, TestResult  # noqa: E402
 
 
 class RAGEvaluator:
@@ -25,10 +29,10 @@ class RAGEvaluator:
     Exécute les suites de tests et collecte les métriques de performance.
     """
 
-    def __init__(self):
+    def __init__(self, repo: str = "Hyperion"):
         self.reporter = EvaluationReporter()
-        self.rag_engine = None
-        self.quality_tracker = None
+        self.rag_engine: Any = None
+        self.repo = repo  # dépôt indexé sur lequel portent les questions
 
     def _load_rag_engine(self):
         """Charge le moteur RAG de façon lazy."""
@@ -40,17 +44,6 @@ class RAGEvaluator:
             except Exception as e:
                 click.echo(f"❌ Erreur chargement RAG : {e}")
                 raise
-
-    def _load_quality_tracker(self):
-        """Charge le tracker de qualité de façon lazy."""
-        if self.quality_tracker is None:
-            try:
-                from hyperion.modules.rag.monitoring.quality_metrics import QualityMetricsTracker
-                self.quality_tracker = QualityMetricsTracker()
-                click.echo("✅ Tracker qualité chargé")
-            except Exception as e:
-                click.echo(f"⚠️ Tracker qualité non disponible : {e}")
-                self.quality_tracker = None
 
     def load_test_suite(self, suite_path: str) -> Dict[str, Any]:
         """Charge une suite de tests depuis un fichier YAML."""
@@ -85,7 +78,7 @@ class RAGEvaluator:
         response = ""
         confidence_score = 0.0
         hallucination_detected = False
-        sources_used = []
+        sources_used: List[Any] = []
 
         try:
             # Exécution de la requête RAG
@@ -93,20 +86,17 @@ class RAGEvaluator:
                 rag_result = await asyncio.to_thread(
                     self.rag_engine.query,
                     question,
-                    repo_name="hyperion"  # Repository par défaut pour les tests
+                    repo_filter=self.repo,
                 )
 
                 response = rag_result.get("answer", "")
                 sources_used = rag_result.get("sources", [])
-                confidence_score = rag_result.get("confidence", 0.0)
+                if rag_result.get("performance") == "error":
+                    raise RuntimeError(response)
 
-                # Vérification de qualité si disponible
-                if self.quality_tracker:
-                    quality_result = self.quality_tracker.validate_response(
-                        question, response, sources_used
-                    )
-                    hallucination_detected = quality_result.get("hallucination_detected", False)
-                    confidence_score = quality_result.get("confidence_score", confidence_score)
+                quality = rag_result.get("quality", {})
+                confidence_score = quality.get("confidence", 0.0)
+                hallucination_detected = quality.get("hallucination_detected", False)
 
             else:
                 # Mode simulation si RAG non disponible
@@ -196,7 +186,6 @@ class RAGEvaluator:
         """
         # Charger les composants
         self._load_rag_engine()
-        self._load_quality_tracker()
 
         # Charger la configuration
         suite_config = self.load_test_suite(suite_path)
@@ -289,18 +278,19 @@ def cli():
 @click.option("--questions", type=click.Path(exists=True), help="Dataset de questions optionnel")
 @click.option("--format", "formats", multiple=True, default=["json", "markdown"],
               type=click.Choice(["json", "markdown", "html"]), help="Formats de rapport")
+@click.option("--repo", default="Hyperion", help="Dépôt indexé sur lequel portent les questions")
 @click.option("--verbose", "-v", is_flag=True, help="Mode verbeux")
-def run(suite: str, questions: Optional[str], formats: List[str], verbose: bool):
+def run(suite: str, questions: Optional[str], formats: List[str], repo: str, verbose: bool):
     """
     Exécute une suite d'évaluation RAG.
 
     Exemple:
-        python eval/run.py run eval/suites/core.yaml --format json markdown
+        python eval/run.py run eval/suites/core.yaml --format json --format markdown
     """
     if verbose:
         click.echo("Mode verbeux activé")
 
-    evaluator = RAGEvaluator()
+    evaluator = RAGEvaluator(repo=repo)
 
     async def main():
         results = await evaluator.run_test_suite(suite, questions)

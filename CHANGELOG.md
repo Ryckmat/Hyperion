@@ -1,5 +1,38 @@
 # CHANGELOG - Hyperion
 
+## Non publié
+
+### Retiré
+
+- Modules sans lien avec la CLI ni l'API : `analytics`, `anomaly`, `cache`, `capacity`, `documentation`, `gateway`, `impact`, `ml`, `models`, `onboarding`, `quality`, `refactoring`, `security`, avec leurs tests, scripts et dépendances. Les endpoints `/api/v2/impact/analyze` et `/api/v2/anomaly/scan` restent : ils n'utilisaient pas ces modules.
+- Composants chargés au démarrage mais jamais appelés : métriques système, alertes, audit, corrélation, pipeline RAG « enhanced », optimisation et contexte de réponse, index et recherche de `understanding`. Certains renvoyaient des résultats fictifs. La dépendance `psutil` disparaît avec eux.
+- Commande `hyperion export` et option `--format html` de `hyperion generate`, qui échouaient toujours.
+- Variables sans effet : `JWT_*`, `REDIS_URL`, `CACHE_*`, `BATCH_SIZE_*`, `METRICS_PORT`, `MAIN_CANDIDATES`, `TAGS_REGEX`, `LLM_TIMEOUT`, `CHUNK_SIZE`, `CHUNK_OVERLAP`.
+
+### Ajouté
+
+- `scripts/maintenance/ingest_code.py`, qui charge le code d'un dépôt dans Neo4j pour l'API v2.
+- Option `--repo` de `hyperion eval`, options `--repo-path` et `--clear` de `scripts/maintenance/ingest_rag.py`.
+- `tests/test_docs.py`, qui échoue si la documentation s'écarte du code.
+
+### Modifié
+
+- Toute la configuration passe par `src/hyperion/settings.py`. Le RAG lit maintenant `.env`, qu'il ignorait.
+- Le graphe de code utilise `NEO4J_URI` et `NEO4J_PASSWORD` au lieu d'identifiants écrits dans le code.
+- Logs de l'API : une ligne JSON simple par événement, au lieu d'un JSON imbriqué dans un autre. `LOG_LEVEL` s'applique à tous les modules.
+- mypy et bandit sont bloquants dans la CI.
+- Documentation réécrite à partir du code, en version courte.
+
+### Corrigé
+
+- `hyperion eval` et `scripts/maintenance/ingest_rag.py`, qui s'arrêtaient sur une erreur.
+- Extraction du code : un dépôt rangé sous un dossier `build` ou `test_...` n'est plus ignoré en entier.
+- `--clear` sur le graphe de code n'efface plus une partie du profil.
+- Identifiants de requête : présents dans tous les logs d'une requête, sans mélange entre requêtes simultanées.
+- Paramètres invalides des endpoints qualité : code 400 au lieu de 500.
+- Statistiques et alertes qualité : la période demandée ne tenait pas compte du fuseau horaire, une réponse vieille de 30 minutes manquait dans la dernière heure.
+- Docker : contrôles de santé de Qdrant et d'Ollama, dashboard, dépendances manquantes de l'image.
+
 ## [2.7.0] - 2024-12-26 - Enterprise ML Platform + API v2 Code Intelligence
 
 ### 🚀 Infrastructure ML Opérationnelle

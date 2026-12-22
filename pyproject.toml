@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hyperion"
-version = "3.0.0"
+dynamic = ["version"]
 description = "Git Repository Profiler & Knowledge Graph Platform with RAG capabilities"
 readme = "README.md"
 authors = [
@@ -28,70 +28,46 @@ classifiers = [
 ]
 
 dependencies = [
-    # Core
-    "pyyaml>=6.0",
-    "jinja2>=3.1.0",
+    # CLI et configuration
     "click>=8.1.0",
-    "python-dotenv>=1.0.0",
-
-    # API REST
-    "fastapi>=0.104.0",
-    "uvicorn[standard]>=0.24.0",
+    "jinja2>=3.1.0",
     "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "pyyaml>=6.0",
+    "requests>=2.31.0",
+
+    # API et observabilité
+    "fastapi>=0.104.0",
+    "prometheus-client>=0.19.0",
+    "structlog>=24.0.0",
+    "uvicorn[standard]>=0.24.0",
 
     # RAG
+    "langchain-ollama>=0.1.0",
+    "numpy>=1.24.0",
     "qdrant-client>=1.7.0",
     "sentence-transformers>=2.2.0",
-    "langchain>=0.1.0",
-    "langchain-community>=0.0.20",
-    "langchain-ollama>=0.1.0",
     "torch>=2.0.0",
 
-    # Integrations
+    # Graphe
     "neo4j>=5.28.0",
 ]
 
 [project.optional-dependencies]
 dev = [
+    # Tests
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
-    "pytest-asyncio>=0.21.0",
-    "pytest-benchmark>=4.0.0",
     "hypothesis>=6.100.0",
+
+    # Qualité
+    "bandit>=1.7.0",
     "black>=23.0.0",
     "ruff>=0.1.0",
     "mypy>=1.7.0",
     "types-PyYAML",
-    "types-psutil",
-    "types-networkx",
-    "types-qrcode",
-    "pandas-stubs",
+    "types-requests",
     "pre-commit>=3.5.0",
-    "radon>=5.1.0",
-    "pylint>=3.0.0",
-    "rouge-score>=0.1.0",
-]
-
-monitoring = [
-    "psutil>=5.9.0",
-]
-
-security = [
-    "cryptography>=41.0.0",
-    "pydantic-settings>=2.0.0",
-    "structlog>=24.0.0",
-    "bcrypt>=4.0.0",
-    "pyotp>=2.9.0",
-    "PyJWT>=2.8.0",
-]
-
-ml = [
-    "mlflow>=2.8.0",
-    "scikit-learn>=1.3.0",
-    "xgboost>=2.0.0",
-    "pandas>=2.0.0",
-    "numpy>=1.24.0",
-    "joblib>=1.3.0",
 ]
 
 # Vérification symbolique des tests de propriétés (hors CI, donc hors "all")
@@ -99,21 +75,16 @@ verification = [
     "hypothesis-crosshair>=0.0.20",
 ]
 
-docs = [
-    "mkdocs>=1.5.0",
-    "mkdocs-material>=9.5.0",
-]
-
 all = [
-    "hyperion[dev,docs,monitoring,security,ml]",
+    "hyperion[dev]",
 ]
 
 [project.urls]
-Homepage = "https://github.com/Ryckmat/hyperion"
-Documentation = "https://github.com/Ryckmat/hyperion/docs"
-Repository = "https://github.com/Ryckmat/hyperion"
-"Bug Tracker" = "https://github.com/Ryckmat/hyperion/issues"
-Changelog = "https://github.com/Ryckmat/hyperion/blob/main/docs/CHANGELOG.md"
+Homepage = "https://github.com/Ryckmat/Hyperion"
+Documentation = "https://github.com/Ryckmat/Hyperion/tree/main/docs"
+Repository = "https://github.com/Ryckmat/Hyperion"
+"Bug Tracker" = "https://github.com/Ryckmat/Hyperion/issues"
+Changelog = "https://github.com/Ryckmat/Hyperion/blob/main/CHANGELOG.md"
 
 [project.scripts]
 hyperion = "hyperion.cli.main:main"
@@ -124,8 +95,8 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools.package-data]
-hyperion = ["../templates/**/*", "../config/**/*"]
+[tool.setuptools.dynamic]
+version = {attr = "hyperion.__version__.__version__"}
 
 # ============================================================================
 # BLACK - Code Formatting
@@ -206,18 +177,10 @@ strict_equality = true
 [[tool.mypy.overrides]]
 module = [
     "qdrant_client.*",
-    "langchain.*",
+    "langchain_ollama.*",
     "sentence_transformers.*",
     "neo4j.*",
-    "sklearn.*",
-    "xgboost.*",
-    "lightgbm.*",
-    "joblib.*",
-    "scipy.*",
-    "shap.*",
     "prometheus_client.*",
-    "pyotp.*",
-    "bcrypt.*",
     "nvidia_ml_py3.*",
 ]
 ignore_missing_imports = true
