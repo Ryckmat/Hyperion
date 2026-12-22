@@ -95,49 +95,6 @@ class MarkdownGenerator:
 
         return docs
 
-    def generate_all(
-        self, profiles_dir: str, output_base: str | None = None
-    ) -> dict[str, dict[str, str]]:
-        """
-        Génère la documentation pour tous les profils d'un dossier.
-
-        Args:
-            profiles_dir: Dossier contenant les repos (ex: data/repositories/)
-            output_base: Dossier de sortie de base (défaut: OUTPUT_DIR)
-
-        Returns:
-            Dictionnaire {service: {filename: content}}
-        """
-        profiles_path = Path(profiles_dir)
-
-        if not profiles_path.exists():
-            raise FileNotFoundError(f"Dossier introuvable : {profiles_dir}")
-
-        all_docs = {}
-
-        # Parcourir les sous-dossiers
-        for repo_dir in profiles_path.iterdir():
-            if not repo_dir.is_dir():
-                continue
-
-            profile_file = repo_dir / "profile.yaml"
-            if not profile_file.exists():
-                continue
-
-            service = repo_dir.name
-
-            # Output dir pour ce service
-            output_dir = Path(output_base) / service if output_base else OUTPUT_DIR / service
-
-            try:
-                docs = self.generate(str(profile_file), str(output_dir))
-                all_docs[service] = docs
-                print(f"✅ Documentation générée pour {service}")
-            except Exception as e:
-                print(f"❌ Erreur pour {service} : {e}")
-
-        return all_docs
-
     def _load_profile(self, profile_path: str) -> dict:
         """Charge un profil YAML."""
         path = Path(profile_path)
@@ -147,28 +104,3 @@ class MarkdownGenerator:
         with open(path, encoding="utf-8") as f:
             profile: dict = yaml.safe_load(f)
             return profile
-
-    def list_templates(self) -> list[str]:
-        """Liste les templates Markdown disponibles."""
-        templates = []
-        for file in self.templates_dir.glob("*.md.j2"):
-            templates.append(file.stem)
-        return sorted(templates)
-
-    def preview(self, profile_path: str, template: str = "index") -> str:
-        """
-        Prévisualise un template sans sauvegarder.
-
-        Args:
-            profile_path: Chemin vers le profil YAML
-            template: Nom du template (sans .md.j2)
-
-        Returns:
-            Contenu Markdown généré
-        """
-        profile = self._load_profile(profile_path)
-
-        template_file = f"{template}.md.j2"
-        tpl = self.env.get_template(template_file)
-
-        return tpl.render(**profile)

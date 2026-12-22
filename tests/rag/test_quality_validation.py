@@ -14,14 +14,15 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.hyperion.modules.rag.monitoring.quality_metrics import QualityMetricsTracker
-from src.hyperion.modules.rag.quality.confidence_scorer import ConfidenceScorer
+from hyperion.modules.rag.monitoring.quality_metrics import QualityMetricsTracker
+from hyperion.modules.rag.quality.confidence_scorer import ConfidenceScorer
 
 # Import des modules à tester
-from src.hyperion.modules.rag.quality.hallucination_detector import (
+from hyperion.modules.rag.quality.hallucination_detector import (
     HallucinationDetector,
 )
-from src.hyperion.modules.rag.quality.response_validator import ResponseValidator
+from hyperion.modules.rag.quality.response_validator import ResponseValidator
+from hyperion.settings import settings
 
 
 class TestHallucinationDetector:
@@ -208,14 +209,8 @@ class TestResponseValidator:
     @pytest.fixture
     def validator(self, embedding_model):
         """Instance du validateur pour tests"""
-        # Mock environment variables
-        with patch.dict(
-            os.environ,
-            {
-                "CONFIDENCE_THRESHOLD": "0.7",
-                "AUTO_REJECT_THRESHOLD": "0.3",
-                "VALIDATION_MODE": "flag",
-            },
+        with patch.multiple(
+            settings, confidence_threshold=0.7, auto_reject_threshold=0.3, validation_mode="flag"
         ):
             return ResponseValidator(embedding_model)
 
@@ -478,9 +473,7 @@ class TestIntegration:
         embedding_model.encode.return_value = [[0.1, 0.2, 0.3]]
 
         # Créer validateur
-        with patch.dict(
-            os.environ, {"CONFIDENCE_THRESHOLD": "0.7", "AUTO_REJECT_THRESHOLD": "0.3"}
-        ):
+        with patch.multiple(settings, confidence_threshold=0.7, auto_reject_threshold=0.3):
             validator = ResponseValidator(embedding_model)
 
         # Test avec bonne réponse

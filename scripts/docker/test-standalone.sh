@@ -18,7 +18,7 @@ info() { echo -e "${CYAN}ℹ️ $1${NC}"; }
 fail() { echo -e "${RED}❌ $1${NC}"; }
 
 # Variables
-HYPERION_IMAGE="hyperion:v2.7"
+HYPERION_IMAGE="hyperion:test"
 QDRANT_IMAGE="qdrant/qdrant:latest"
 
 cleanup() {
@@ -42,7 +42,7 @@ main() {
         ok "Image $HYPERION_IMAGE trouvée"
     else
         fail "Image $HYPERION_IMAGE non trouvée"
-        echo "Construisez l'image avec: docker build -t hyperion:v2.7 ."
+        echo "Construisez l'image avec: docker build -t hyperion:test ."
         exit 1
     fi
 

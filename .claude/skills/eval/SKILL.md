@@ -4,6 +4,6 @@ description: Lance l'évaluation RAG Hyperion (eval/run.py) sur une suite et ré
 ---
 
 1. Lister les suites disponibles dans `eval/suites/` ; par défaut `core.yaml`
-2. Lancer `python eval/run.py --help` pour vérifier les options, puis exécuter la suite demandée
+2. Lancer `python3 eval/run.py --help` pour vérifier les options, puis exécuter la suite demandée
 3. Si le moteur RAG ne se charge pas (Qdrant ou Ollama absents), le dire clairement sans simuler de résultats
-4. Résumer : métriques (latence, confiance, couverture des sources) vs `threshold` et `critical_threshold` de la suite, régressions éventuelles
+4. Résumer : métriques (latence, confiance, taux d'hallucination) vs `threshold` et `critical_threshold` de la suite, régressions éventuelles

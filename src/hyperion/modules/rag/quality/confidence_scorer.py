@@ -13,6 +13,8 @@ import re
 
 import numpy as np
 
+from hyperion.__version__ import __version__
+
 logger = logging.getLogger(__name__)
 
 
@@ -120,7 +122,7 @@ class ConfidenceScorer:
                     ),
                 },
                 "metadata": {
-                    "scorer_version": "2.8.0",
+                    "scorer_version": __version__,
                     "weights_used": self.weights.copy(),
                     "num_sources": len(source_scores),
                     "processing_metadata": processing_metadata or {},
@@ -469,5 +471,5 @@ class ConfidenceScorer:
                 "response_completeness": 0.5,
             },
             "confidence_factors": {"primary_weakness": "calculation_error", "strengths": []},
-            "metadata": {"scorer_version": "2.8.0", "error": error_msg, "fallback": True},
+            "metadata": {"scorer_version": __version__, "error": error_msg, "fallback": True},
         }

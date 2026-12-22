@@ -4,6 +4,18 @@ import ast
 from pathlib import Path
 from typing import Any
 
+SKIPPED_FOLDERS = {
+    "__pycache__",
+    ".git",
+    ".pytest_cache",
+    ".venv",
+    "build",
+    "dist",
+    "node_modules",
+    "tests",
+    "venv",
+}
+
 
 class CodeExtractor:
     """
@@ -219,19 +231,7 @@ class CodeExtractor:
         return bool(node.args.args) and node.args.args[0].arg in ["self", "cls"]
 
     def _should_skip_file(self, file_path: Path) -> bool:
-        """Vérifie si un fichier doit être ignoré."""
-        skip_patterns = [
-            "__pycache__",
-            ".git",
-            "build",
-            "dist",
-            ".venv",
-            "venv",
-            "node_modules",
-            ".pytest_cache",
-            "tests/",  # On garde les tests mais séparément
-            "test_",
-        ]
-
-        path_str = str(file_path)
-        return any(pattern in path_str for pattern in skip_patterns)
+        """Vérifie si un fichier doit être ignoré : tests, dépendances et dossiers générés."""
+        # Chemin relatif : l'emplacement du dépôt sur le disque ne doit pas compter
+        *folders, name = file_path.relative_to(self.repo_path).parts
+        return name.startswith("test_") or not SKIPPED_FOLDERS.isdisjoint(folders)

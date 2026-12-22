@@ -1,9 +1,4 @@
-"""Configuration pytest pour Hyperion v2.
-
-Auteur: Ryckman Matthieu
-Projet: Hyperion (projet personnel)
-Version: 2.0.0
-"""
+"""Fixtures partagées des tests Hyperion."""
 
 from pathlib import Path
 
@@ -157,13 +152,3 @@ def neo4j_test_driver():
         pytest.skip("Neo4j test non disponible")
     yield driver
     driver.close()
-
-
-# Markers personnalisés
-def pytest_configure(config):
-    """Configuration markers pytest."""
-    config.addinivalue_line("markers", "unit: Tests unitaires")
-    config.addinivalue_line("markers", "integration: Tests intégration")
-    config.addinivalue_line("markers", "e2e: Tests end-to-end")
-    config.addinivalue_line("markers", "slow: Tests lents (> 5s)")
-    config.addinivalue_line("markers", "benchmark: Benchmarks performance")

@@ -71,15 +71,13 @@ def profile(repo_path: str, output: str, name: str):
 
 @cli.command()
 @click.argument("profile_yaml", type=click.Path(exists=True))
-@click.option("--format", "-f", type=click.Choice(["markdown", "html"]), default="markdown")
+@click.option("--format", "-f", type=click.Choice(["markdown"]), default="markdown")
 @click.option("--output", "-o", default="output/", help="Dossier de sortie")
 def generate(profile_yaml: str, format: str, output: str):
     """
     Génère la documentation depuis profile.yaml
 
-    Formats supportés :
-    - markdown : index.md + registre.md
-    - html : dashboard.html (futur)
+    Écrit deux fichiers Markdown : index.md et registre.md
 
     Exemple :
         hyperion generate data/repositories/mon-repo/profile.yaml --output output/mon-repo/
@@ -87,10 +85,6 @@ def generate(profile_yaml: str, format: str, output: str):
     from hyperion.modules.generators.markdown_generator import MarkdownGenerator
 
     click.echo(f"📝 Génération documentation ({format}) depuis : {profile_yaml}")
-
-    if format == "html":
-        click.echo("⚠️  Format HTML pas encore implémenté")
-        sys.exit(1)
 
     try:
         # Charger le profil pour récupérer le nom
@@ -116,39 +110,6 @@ def generate(profile_yaml: str, format: str, output: str):
 
 
 @cli.command()
-@click.argument("repo_path", type=click.Path(exists=True))
-@click.option("--tags-pattern", default=r"^v?\d+\.\d+\\.\\d+$", help=r"Pattern regex tags prod")
-@click.option(
-    "--output",
-    "-o",
-    "output_dir",
-    default="data/repositories/",
-    help="Dossier de sortie",
-)
-def export(repo_path: str, tags_pattern: str, output_dir: str):
-    """
-    Exporte l'historique production (releases taggées)
-
-    Génère :
-    - prod_deploys.json : Index releases avec agrégats
-    - prod_commits.jsonl : Commits par release (1 par ligne)
-    - prod_files.jsonl : Fichiers modifiés (1 par ligne)
-
-    Exemple :
-        hyperion export /path/to/repo --tags-pattern "^v\\d+\\.\\d+\\.\\d+$"
-    """
-    click.echo(f"📦 Export historique prod : {repo_path}")
-    click.echo(f"   Pattern tags : {tags_pattern}")
-    repo_name = Path(repo_path).resolve().name
-    out_dir = Path(output_dir) / repo_name
-    out_dir.mkdir(parents=True, exist_ok=True)
-    click.echo(f"   Output dir    : {out_dir}")
-    click.echo("⚠️  Module core en cours de développement")
-    click.echo("📋 Voir : https://github.com/Ryckmat/Hyperion/issues")
-    sys.exit(1)
-
-
-@cli.command()
 @click.argument("profile_yaml", type=click.Path(exists=True))
 @click.option("--uri", default=None, help="Neo4j URI (défaut: env NEO4J_URI)")
 @click.option("--user", default=None, help="Neo4j user (défaut: env NEO4J_USER)")
@@ -159,10 +120,8 @@ def ingest(profile_yaml: str, uri: str, user: str, password: str, database: str,
     """
     Ingestion Neo4j depuis profil Hyperion
 
-    Crée le graphe de connaissances :
-    - Repos, branches, tags
-    - Commits, auteurs, fichiers
-    - Relations TOUCHED, IN_RELEASE, etc.
+    Crée un nœud Repo relié à ses contributeurs, hotspots, répertoires,
+    extensions et métriques.
 
     Exemple :
         hyperion ingest data/repositories/mon-repo/profile.yaml --clear
@@ -213,11 +172,10 @@ def server(host: str, port: int, reload: bool):
     """
     Lance le serveur API Hyperion (point d'entrée principal)
 
-    Cette commande démarre l'API Gateway avec tous les services intégrés :
-    - API REST FastAPI
-    - Endpoints OpenAI-compatibles
-    - Métriques et monitoring
-    - Cache et sécurité
+    Cette commande démarre :
+    - l'API REST FastAPI
+    - les endpoints compatibles OpenAI
+    - le suivi qualité des réponses RAG
 
     Exemple :
         hyperion server --host 0.0.0.0 --port 8000
@@ -257,7 +215,7 @@ def services(profile: str, detach: bool):
 
     Profils disponibles :
     - minimal : qdrant, ollama, hyperion-api (démarrage rapide)
-    - full : tous les services (neo4j, prometheus, mlflow, dashboard)
+    - full : ajoute neo4j, le dashboard et Open WebUI
 
     Exemple :
         hyperion services --profile full --detach
@@ -308,8 +266,7 @@ def status(format: str):
     - API Hyperion
     - Qdrant (vector DB)
     - Ollama (LLM)
-    - Neo4j (graph DB)
-    - Services optionnels
+    - Neo4j (graph DB, optionnel)
     """
     import requests
 
@@ -336,8 +293,6 @@ def status(format: str):
 
     # Test Qdrant
     try:
-        import requests
-
         resp = requests.get(f"http://{settings.qdrant_host}:{settings.qdrant_port}/", timeout=5)
         if resp.status_code == 200:
             services_status.append(
@@ -359,6 +314,17 @@ def status(format: str):
             services_status.append(("Ollama", "🟡 Erreur", f"Status: {resp.status_code}"))
     except Exception:
         services_status.append(("Ollama", "🔴 Indisponible", settings.ollama_base_url))
+
+    # Test Neo4j
+    try:
+        from neo4j import GraphDatabase
+
+        auth = (settings.neo4j_user, settings.neo4j_password)
+        with GraphDatabase.driver(settings.neo4j_uri, auth=auth, connection_timeout=5) as driver:
+            driver.verify_connectivity()
+        services_status.append(("Neo4j", "🟢 OK", settings.neo4j_uri))
+    except Exception:
+        services_status.append(("Neo4j", "🔴 Indisponible", settings.neo4j_uri))
 
     # Affichage
     if format == "compact":
@@ -382,7 +348,8 @@ def status(format: str):
     help="Formats de rapport",
 )
 @click.option("--output", default="eval/reports", help="Dossier de sortie des rapports")
-def eval(suite: str, formats: list, output: str):
+@click.option("--repo", default="Hyperion", help="Dépôt indexé sur lequel portent les questions")
+def eval(suite: str, formats: list, output: str, repo: str):
     """
     Lance une évaluation du système RAG
 
@@ -393,22 +360,25 @@ def eval(suite: str, formats: list, output: str):
     - Score de confiance
 
     Exemple :
-        hyperion eval --suite eval/suites/core.yaml --format json html
+        hyperion eval --suite eval/suites/core.yaml --format json --format html
     """
     import asyncio
-    from pathlib import Path
+
+    from hyperion.settings import settings
 
     click.echo("🧪 Lancement de l'évaluation RAG")
     click.echo(f"   • Suite : {suite}")
+    click.echo(f"   • Dépôt : {repo}")
     click.echo(f"   • Formats : {', '.join(formats)}")
     click.echo()
 
     try:
-        # Importer le système d'évaluation
+        # `eval/` est à la racine du projet, hors du package installé
+        sys.path.insert(0, str(settings.project_root))
         from eval.run import RAGEvaluator
 
         async def run_evaluation():
-            evaluator = RAGEvaluator()
+            evaluator = RAGEvaluator(repo=repo)
 
             # Vérifier que la suite existe
             suite_path = Path(suite)
@@ -486,10 +456,6 @@ def info():
     click.echo(f"   OLLAMA_URL      : {settings.ollama_base_url}")
     click.echo(f"   MODEL           : {settings.ollama_model}")
     click.echo(f"   TEMPERATURE     : {settings.llm_temperature}")
-    click.echo()
-    click.echo("⚙️  Performance :")
-    click.echo(f"   BATCH_COMMITS   : {settings.batch_size_commits}")
-    click.echo(f"   BATCH_FILES     : {settings.batch_size_files}")
     click.echo()
     click.echo("🔍 Filtres actifs :")
     filters = settings.load_filters()

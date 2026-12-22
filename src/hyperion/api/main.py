@@ -1,5 +1,6 @@
 """API REST Hyperion - Backend FastAPI avec monitoring qualité."""
 
+from datetime import datetime, timezone
 from typing import Any
 
 import yaml
@@ -8,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from hyperion.__version__ import __version__
-from hyperion.modules.monitoring.logging.json_logger import get_logger
+from hyperion.modules.monitoring.json_logger import get_logger
 from hyperion.modules.monitoring.middleware import setup_monitoring_middleware
 from hyperion.settings import settings
 
@@ -61,7 +62,7 @@ setup_monitoring_middleware(app)
 # CORS (pour React)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],
+    allow_origins=settings.api_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -359,7 +360,7 @@ def chat(request: ChatRequest):
                             ),
                             "answer_length": len(result["answer"]),
                             "question_length": len(request.question),
-                            "validator_version": "2.8.0",
+                            "validator_version": __version__,
                         },
                         "answer_modified": result["quality"].get("answer_modified", False),
                     }
@@ -423,6 +424,8 @@ def get_quality_metrics(hours: int = 24, repo: str | None = None):
         metrics = quality_tracker.get_metrics_summary(hours=hours, repo=repo)
         return metrics
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
@@ -451,6 +454,8 @@ def get_quality_trends(days: int = 7, repo: str | None = None):
         trends = quality_tracker.get_trend_data(days=days, repo=repo)
         return {"trends": trends, "period_days": days, "repository": repo or "all"}
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
@@ -476,9 +481,11 @@ def get_quality_alerts(resolved: bool = False):
             "alerts": alerts,
             "total": len(alerts),
             "resolved": resolved,
-            "timestamp": "2024-12-28T00:00:00",  # API timestamp
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
@@ -499,6 +506,8 @@ def get_quality_database_stats():
         stats = quality_tracker.get_database_stats()
         return stats
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 

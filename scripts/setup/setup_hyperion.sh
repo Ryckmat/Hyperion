@@ -24,7 +24,7 @@ NC='\033[0m' # No Color
 # Variables globales
 # ============================================================================
 
-HYPERION_DIR="/home/kortazo/Documents/Hyperion"
+HYPERION_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." &>/dev/null && pwd)"
 INSTALL_LOG="$HYPERION_DIR/install.log"
 QDRANT_STORAGE="$HOME/qdrant_storage"
 
@@ -381,8 +381,8 @@ install_python_deps() {
     fi
     
     # Requirements.txt
-    log "Installation requirements.txt..."
-    pip install -r requirements.txt --break-system-packages --quiet
+    log "Installation du projet..."
+    pip install -e . --break-system-packages --quiet
     log "✅ Dépendances installées"
 }
 
@@ -408,7 +408,7 @@ ingest_data() {
     
     if ask_yes_no "Ingérer tous les repos ?"; then
         log "Ingestion complète..."
-        python3 scripts/ingest_rag.py
+        python3 scripts/maintenance/ingest_rag.py
     else
         echo "Quel repo ingérer ?"
         select repo in "${REPOS[@]}" "Aucun"; do
@@ -416,7 +416,7 @@ ingest_data() {
                 return 0
             elif [ -n "$repo" ]; then
                 log "Ingestion $repo..."
-                python3 scripts/ingest_rag.py --repo "$repo"
+                python3 scripts/maintenance/ingest_rag.py --repo "$repo"
                 break
             fi
         done
@@ -449,7 +449,7 @@ generate_docs() {
         python3 -m hyperion.cli.main generate "$profile" >/dev/null 2>&1
     done
     
-    log "✅ Documentation générée dans docs/generated/"
+    log "✅ Documentation générée dans output/"
 }
 
 # ============================================================================
@@ -565,7 +565,7 @@ check_installation() {
     REPOS_COUNT=$(ls -d data/repositories/*/ 2>/dev/null | wc -l)
     log_info "Repos analysés: $REPOS_COUNT"
     
-    DOCS_COUNT=$(ls -d docs/generated/*/ 2>/dev/null | wc -l)
+    DOCS_COUNT=$(ls -d output/*/ 2>/dev/null | wc -l)
     log_info "Docs générées: $DOCS_COUNT"
 }
 
@@ -590,19 +590,19 @@ start_services() {
     case $choice in
         1)
             log "Lancement dashboard..."
-            python3 scripts/run_dashboard.py
+            python3 scripts/dev/run_dashboard.py
             ;;
         2)
             log "Lancement API..."
-            python3 scripts/run_api.py
+            python3 scripts/dev/run_api.py
             ;;
         3)
             log "Lancement test RAG..."
-            python3 scripts/test_rag.py
+            python3 scripts/dev/test_rag.py
             ;;
         4)
             log "Lancement dashboard en arrière-plan..."
-            nohup python3 scripts/run_dashboard.py &>/dev/null &
+            nohup python3 scripts/dev/run_dashboard.py &>/dev/null &
             log "✅ Dashboard actif: http://localhost:3000"
             log "✅ API active: http://localhost:8000"
             ;;
@@ -648,8 +648,8 @@ main() {
     
     echo ""
     log "🚀 Prochaines étapes:"
-    log "  • Lancer dashboard: ./scripts/setup_hyperion.sh (option 4)"
-    log "  • Tester RAG: python3 scripts/test_rag.py"
+    log "  • Lancer dashboard: ./scripts/setup/setup_hyperion.sh (option 4)"
+    log "  • Tester RAG: python3 scripts/dev/test_rag.py"
     log "  • Analyser repo: hyperion profile /path/to/repo"
     
     echo ""

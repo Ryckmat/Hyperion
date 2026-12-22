@@ -1,12 +1,11 @@
 # ============================================================================
-# Dockerfile pour Hyperion v2.7 - API Principal
+# Image de l'API Hyperion
 # ============================================================================
 
 FROM python:3.11-slim
 
 # Métadonnées
 LABEL maintainer="Matthieu Ryckman <contact@ryckmat.dev>"
-LABEL version="2.7.0"
 LABEL description="Hyperion Git Repository Profiler & Knowledge Graph Platform with RAG"
 
 # Variables d'environnement
@@ -26,8 +25,7 @@ RUN apt-get update && apt-get install -y \
 WORKDIR /app
 
 # Copier les fichiers de configuration Python
-COPY pyproject.toml setup.py requirements.txt README.md ./
-COPY requirements-dev.txt ./
+COPY pyproject.toml requirements.txt README.md ./
 
 # Installation des dépendances Python
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
@@ -35,6 +33,7 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
 
 # Copier le code source
 COPY src/ ./src/
+COPY config/ ./config/
 COPY templates/ ./templates/
 COPY scripts/ ./scripts/
 
@@ -42,14 +41,13 @@ COPY scripts/ ./scripts/
 RUN pip install -e .
 
 # Créer les répertoires de données
-RUN mkdir -p /app/data/repositories \
-             /app/data/ml/feature_store \
-             /app/modeles \
-             /app/mlruns \
-             /app/logs
+RUN mkdir -p /app/data/repositories /app/logs
 
-# Créer utilisateur non-root
-RUN groupadd -r hyperion && useradd -r -g hyperion -d /app hyperion && \
+# Dépôts montés depuis l'hôte : leur propriétaire peut différer de l'utilisateur du conteneur
+RUN git config --system --add safe.directory '*'
+
+# Créer utilisateur non-root, avec l'UID habituel de l'hôte pour écrire dans data/ et logs/
+RUN groupadd -g 1000 hyperion && useradd -u 1000 -g hyperion -d /app hyperion && \
     chown -R hyperion:hyperion /app
 
 USER hyperion

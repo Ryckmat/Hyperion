@@ -304,43 +304,20 @@ class TestMasterScriptIntegration:
         assert master_script.exists(), "Script master non trouvé"
         assert os.access(master_script, os.X_OK), "Script master non exécutable"
 
-    def test_quality_validation_environment_variables(self):
-        """Test que les variables d'environnement qualité sont correctes"""
-        env_file = Path(".env")
-
-        if env_file.exists():
-            env_content = env_file.read_text()
-
-            # Vérifier présence variables qualité
-            required_vars = [
-                "ENABLE_RESPONSE_VALIDATION",
-                "VALIDATION_MODE",
-                "CONFIDENCE_THRESHOLD",
-                "AUTO_REJECT_THRESHOLD",
-            ]
-
-            for var in required_vars:
-                assert var in env_content, f"Variable d'environnement manquante: {var}"
-
-            print("✅ Variables d'environnement qualité présentes")
-
-        else:
-            pytest.skip("Fichier .env non trouvé")
-
     def test_quality_modules_importable(self):
         """Test que les modules qualité sont correctement importables"""
         try:
             # Test imports modules qualité
-            from src.hyperion.modules.rag.monitoring.quality_metrics import (
+            from hyperion.modules.rag.monitoring.quality_metrics import (
                 QualityMetricsTracker,  # noqa: F401
             )
-            from src.hyperion.modules.rag.quality.confidence_scorer import (
+            from hyperion.modules.rag.quality.confidence_scorer import (
                 ConfidenceScorer,  # noqa: F401
             )
-            from src.hyperion.modules.rag.quality.hallucination_detector import (
+            from hyperion.modules.rag.quality.hallucination_detector import (
                 HallucinationDetector,  # noqa: F401
             )
-            from src.hyperion.modules.rag.quality.response_validator import (
+            from hyperion.modules.rag.quality.response_validator import (
                 ResponseValidator,  # noqa: F401
             )
 

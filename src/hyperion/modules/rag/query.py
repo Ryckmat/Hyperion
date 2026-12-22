@@ -1,6 +1,5 @@
 """Query engine pour RAG avec validation qualité intégrée."""
 
-import os
 import time
 from typing import Any
 
@@ -22,6 +21,7 @@ from hyperion.modules.rag.config import (
     QDRANT_PORT,
     QUERY_PROMPT_TEMPLATE,
 )
+from hyperion.settings import settings
 
 # Import du système de validation qualité
 try:
@@ -83,8 +83,8 @@ class RAGQueryEngine:
         print("✅ LLM prêt")
 
         # Système de validation qualité
-        self.enable_validation = os.getenv("ENABLE_RESPONSE_VALIDATION", "true").lower() == "true"
-        self.validation_mode = os.getenv("VALIDATION_MODE", "flag")  # "flag" ou "reject"
+        self.enable_validation = settings.enable_response_validation
+        self.validation_mode = settings.validation_mode
 
         if self.enable_validation and VALIDATION_AVAILABLE:
             print("🔍 Initialisation validation qualité...")

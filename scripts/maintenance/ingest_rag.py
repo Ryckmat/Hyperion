@@ -3,19 +3,20 @@
 
 import argparse
 import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-from hyperion.rag.ingestion import RAGIngester
+from hyperion.modules.rag.ingestion import RAGIngester
 
 
 def main():
     """Ingestion des repos dans Qdrant."""
     parser = argparse.ArgumentParser(description="Ingestion RAG Hyperion")
     parser.add_argument("--repo", help="Repo spécifique à ingérer")
-    parser.add_argument("--clear", action="store_true", help="Clear avant ingestion")
+    parser.add_argument("--repo-path", help="Chemin de son code source, à indexer aussi")
+    parser.add_argument("--clear", action="store_true", help="Supprimer d'abord ses données")
     args = parser.parse_args()
+
+    if (args.repo_path or args.clear) and not args.repo:
+        parser.error("--repo-path et --clear s'utilisent avec --repo")
 
     print("=" * 70)
     print("📥 HYPERION RAG INGESTION")
@@ -32,7 +33,7 @@ def main():
                 print(f"🧹 Nettoyage repo {args.repo}...")
                 ingester.clear_repo(args.repo)
 
-            count = ingester.ingest_repo(args.repo)
+            count = ingester.ingest_repo(args.repo, args.repo_path)
             print(f"\n✅ Total : {count} chunks ingérés")
         else:
             # Ingérer tous les repos

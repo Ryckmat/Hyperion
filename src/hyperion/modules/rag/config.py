@@ -1,23 +1,6 @@
-"""Configuration RAG Hyperion."""
+"""Configuration du RAG, dérivée de `hyperion.settings`."""
 
-import os
-
-from hyperion.settings import DATA_DIR
-
-# ============================================================================
-# Qdrant Configuration
-# ============================================================================
-
-QDRANT_HOST = os.getenv("QDRANT_HOST", "localhost")
-QDRANT_PORT = int(os.getenv("QDRANT_PORT", "6333"))
-QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "hyperion_repos")
-
-# ============================================================================
-# Embeddings Configuration
-# ============================================================================
-
-# Modèle d'embeddings local avec fallback automatique
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-large-en-v1.5")
+from hyperion.settings import DATA_DIR, settings
 
 
 def get_optimal_device():
@@ -58,48 +41,25 @@ def get_optimal_device():
         return "cpu"
 
 
-EMBEDDING_DEVICE = os.getenv("EMBEDDING_DEVICE", get_optimal_device())
-EMBEDDING_DIM = 1024  # Dimension BGE-large
+QDRANT_HOST = settings.qdrant_host
+QDRANT_PORT = settings.qdrant_port
+QDRANT_COLLECTION = settings.qdrant_collection
 
-# Chunk configuration
-CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "512"))
-CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "50"))
+EMBEDDING_MODEL = settings.embedding_model
+EMBEDDING_DEVICE = (
+    get_optimal_device() if settings.embedding_device == "auto" else settings.embedding_device
+)
+EMBEDDING_DIM = settings.embedding_dim
 
-# ============================================================================
-# LLM Configuration (Ollama local)
-# ============================================================================
+OLLAMA_BASE_URL = settings.ollama_base_url
+OLLAMA_MODEL = settings.ollama_model
+LLM_TEMPERATURE = settings.llm_temperature
+LLM_MAX_TOKENS = settings.llm_max_tokens
+LLM_TOP_K = settings.llm_top_k
 
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:1b")
-
-# LLM Parameters (ultra-optimisé <3s garanties absolues)
-LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.0"))
-LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "128"))
-LLM_TOP_K = int(os.getenv("LLM_TOP_K", "1"))  # Un seul chunk pour vitesse ultime 2→1
-LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "2"))
-
-# ============================================================================
-# Prompt Templates
-# ============================================================================
-
-SYSTEM_PROMPT = """Tu es un assistant expert en analyse de dépôts Git.
-Tu réponds aux questions sur les repositories analysés par Hyperion.
-
-Règles :
-- Réponds de manière concise et précise
-- Cite les sources (fichiers, métriques)
-- Si tu ne sais pas, dis-le clairement
-- Utilise les nombres exacts du contexte
-- Formate les réponses de manière lisible
-"""
+REPOS_DIR = DATA_DIR / "repositories"
 
 QUERY_PROMPT_TEMPLATE = """{context}
 
 Q: {question}
 A:"""
-
-# ============================================================================
-# Paths
-# ============================================================================
-
-REPOS_DIR = DATA_DIR / "repositories"

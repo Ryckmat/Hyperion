@@ -90,7 +90,7 @@ OPTIONS:
   --modules MODULE_LIST     Modules à exécuter (défaut: all)
                            Modules disponibles: v1, v2, rag, all
   --skip-verification       Skip la vérification des services
-  --no-dashboard           Ne pas lancer le dashboard
+  --no-dashboard           Ne lancer ni l'API ni le dashboard
   --no-openwebui           Ne pas lancer Open WebUI
   --setup-model            Configurer le modèle LLM avant démarrage
   --help                   Afficher cette aide
@@ -242,28 +242,24 @@ setup_model() {
       MODEL="llama3.2:1b"
       TOKENS="128"
       TEMP="0.0"
-      TIMEOUT="2"
       DESCRIPTION="Performance Ultra-Rapide"
       ;;
     2)
       MODEL="llama3.1:8b"
       TOKENS="512"
       TEMP="0.1"
-      TIMEOUT="10"
       DESCRIPTION="Équilibre Performance/Qualité"
       ;;
     3)
       MODEL="qwen2.5:14b"
       TOKENS="1024"
       TEMP="0.1"
-      TIMEOUT="30"
       DESCRIPTION="Qualité Premium"
       ;;
     4)
       MODEL="qwen2.5:32b"
       TOKENS="2048"
       TEMP="0.2"
-      TIMEOUT="60"
       DESCRIPTION="Expert/Recherche"
       ;;
     5)
@@ -274,7 +270,6 @@ setup_model() {
         echo "Modèle: $(grep 'OLLAMA_MODEL=' .env | cut -d'=' -f2 || echo "Non trouvé")"
         echo "Max Tokens: $(grep 'LLM_MAX_TOKENS=' .env | cut -d'=' -f2 || echo "Non trouvé")"
         echo "Température: $(grep 'LLM_TEMPERATURE=' .env | cut -d'=' -f2 || echo "Non trouvé")"
-        echo "Timeout: $(grep 'LLM_TIMEOUT=' .env | cut -d'=' -f2 || echo "Non trouvé")"
       else
         fail "Fichier .env non trouvé"
       fi
@@ -306,12 +301,6 @@ setup_model() {
     fi
   fi
 
-  # Créer backup de la configuration
-  if [ -f "src/hyperion/modules/rag/config.py" ]; then
-    cp "src/hyperion/modules/rag/config.py" "src/hyperion/modules/rag/config.py.backup.$(date +%Y%m%d_%H%M%S)"
-    info "Backup de la configuration créé"
-  fi
-
   # Mettre à jour la configuration dans .env
   info "Mise à jour de la configuration..."
   ENV_FILE=".env"
@@ -332,7 +321,6 @@ setup_model() {
   echo "   - Modèle: $MODEL"
   echo "   - Max Tokens: $TOKENS"
   echo "   - Température: $TEMP"
-  echo "   - Timeout: $TIMEOUT secondes"
   echo ""
 }
 
@@ -476,7 +464,18 @@ verify_services() {
 
   # Python
   ok "Python $(python3 --version | awk '{print $2}')"
-  [ -d "venv" ] && ok "Virtual env présent" || warn "Virtual env absent"
+  [ -d ".venv" ] || [ -d "venv" ] && ok "Virtual env présent" || warn "Virtual env absent"
+}
+
+# Active l'environnement virtuel du projet, s'il existe
+activate_venv() {
+  local folder
+  for folder in .venv venv; do
+    if [ -f "$folder/bin/activate" ]; then
+      source "$folder/bin/activate"
+      return
+    fi
+  done
 }
 
 # Ingestion V1
@@ -489,7 +488,7 @@ run_v1() {
   info "Repository: $REPO_PATH"
   info "Profil cible: $profile_path"
 
-  [ -d "venv" ] && source venv/bin/activate 2>/dev/null || true
+  activate_venv
 
   # Génération profil
   echo "🔄 Génération profil Git..."
@@ -508,14 +507,8 @@ run_v1() {
 
   # Ingestion Neo4j
   echo "🔄 Ingestion Neo4j v1..."
-  [ -d "venv" ] && source venv/bin/activate 2>/dev/null || true
-  if python3 -c "
-from hyperion.modules.integrations.neo4j_ingester import Neo4jIngester
-ing = Neo4jIngester()
-stats = ing.ingest_profile('$profile_path')
-print(f'✅ Neo4j v1: {stats}')
-ing.close()
-"; then
+  activate_venv
+  if hyperion ingest "$profile_path" --clear; then
     ok "Neo4j v1 ingéré avec succès"
   else
     fail "Échec ingestion Neo4j v1"
@@ -532,25 +525,8 @@ run_v2() {
   info "Repo name: $repo_name"
 
   echo "🔄 Analyse structure code avec Neo4j v2..."
-  [ -d "venv" ] && source venv/bin/activate 2>/dev/null || true
-  if python3 -c "
-from hyperion.modules.integrations.neo4j_code_ingester import Neo4jCodeIngester
-
-# Clear ancien + ingestion nouveau
-ingester = Neo4jCodeIngester()
-print('🧹 Clear ancien repo...')
-ingester.clear_repo('$repo_name')
-
-print('🚀 Ingestion code source...')
-stats = ingester.ingest_repo_code('$REPO_PATH', '$repo_name')
-print(f'✅ Neo4j v2: {stats}')
-
-# Vérification
-final_stats = ingester.get_repo_stats('$repo_name')
-print(f'📊 Validation: {final_stats}')
-
-ingester.close()
-"; then
+  activate_venv
+  if python3 scripts/maintenance/ingest_code.py "$REPO_PATH" --name "$repo_name" --clear; then
     ok "Neo4j v2 ingéré avec succès"
   else
     fail "Échec ingestion Neo4j v2"
@@ -567,13 +543,8 @@ run_rag() {
   info "Repository: $repo_name"
 
   echo "🔄 Génération embeddings..."
-  [ -d "venv" ] && source venv/bin/activate 2>/dev/null || true
-  if python3 -c "
-from hyperion.modules.rag.ingestion import RAGIngester
-ingester = RAGIngester()
-chunks = ingester.ingest_repo('$repo_name')
-print(f'✅ RAG: {chunks} chunks ingérés')
-"; then
+  activate_venv
+  if python3 scripts/maintenance/ingest_rag.py --repo "$repo_name" --repo-path "$REPO_PATH" --clear; then
     ok "RAG ingéré avec succès"
   else
     fail "Échec ingestion RAG"
@@ -619,7 +590,7 @@ launch_api() {
   section "🌐 LANCEMENT API & DASHBOARD"
 
   # API
-  [ -d "venv" ] && source venv/bin/activate 2>/dev/null || true
+  activate_venv
   nohup python3 scripts/dev/run_api.py > logs/api.log 2>&1 &
   API_PID=$!
   ok "API lancée (PID: $API_PID)"
@@ -707,7 +678,7 @@ test_rag() {
   section "🧪 TEST CHAT RAG"
 
   echo "🔄 Test du moteur RAG..."
-  [ -d "venv" ] && source venv/bin/activate 2>/dev/null || true
+  activate_venv
   python3 -c "
 from hyperion.modules.rag.query import RAGQueryEngine
 try:
@@ -725,7 +696,7 @@ test_hyperion_v2() {
 
   local repo_name=$(basename "$REPO_PATH")
 
-  echo "🔄 Validation des 8 moteurs..."
+  echo "🔄 Validation des endpoints /api/v2..."
 
   # Test 1: Health Check v2
   echo "   1. Health Check API v2..."

@@ -2,11 +2,8 @@
 """Test du RAG en ligne de commande."""
 
 import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-from hyperion.rag.query import RAGQueryEngine
+from hyperion.modules.rag.query import RAGQueryEngine
 
 
 def main():

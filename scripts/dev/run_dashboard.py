@@ -9,8 +9,7 @@ import webbrowser
 from pathlib import Path
 from threading import Thread
 
-# Ajouter Hyperion au PATH
-sys.path.insert(0, str(Path(__file__).parent.parent))
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
 
 def run_api():
@@ -24,11 +23,9 @@ def run_api():
 
 def run_frontend():
     """Lance le serveur frontend (simple HTTP server)."""
-    frontend_dir = Path(__file__).parent.parent / "frontend"
-
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
-            super().__init__(*args, directory=str(frontend_dir), **kwargs)
+            super().__init__(*args, directory=str(FRONTEND_DIR), **kwargs)
 
         def log_message(self, format, *args):
             # Supprimer les logs HTTP

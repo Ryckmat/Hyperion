@@ -73,12 +73,13 @@ class RAGIngester:
         else:
             print(f"✅ Collection existante : {self.collection_name}")
 
-    def ingest_repo(self, repo_name: str) -> int:
+    def ingest_repo(self, repo_name: str, repo_path: str | Path | None = None) -> int:
         """
         Ingère un repo dans Qdrant.
 
         Args:
             repo_name: Nom du repo (ex: "requests")
+            repo_path: Chemin du code source (recherché dans les dossiers usuels si absent)
 
         Returns:
             Nombre de chunks ingérés
@@ -95,10 +96,10 @@ class RAGIngester:
             profile = yaml.safe_load(f)
 
         # Extraire code source du repo (nouveau)
-        repo_path = self._get_repo_path(repo_name)
-        if repo_path and repo_path.exists():
+        source_path = Path(repo_path) if repo_path else self._get_repo_path(repo_name)
+        if source_path and source_path.exists():
             print("   • Extraction code source...")
-            code_extractor = CodeExtractor(str(repo_path))
+            code_extractor = CodeExtractor(str(source_path))
             code_data = code_extractor.extract_repo_code()
             print(
                 f"   • {len(code_data['files'])} fichiers, {len(code_data['functions'])} fonctions, {len(code_data['classes'])} classes"
@@ -345,24 +346,6 @@ Repository Scale:
 - Active Period: {git.get('first_commit')} to {git.get('last_commit')}
 """
 
-    def _format_overview(self, profile: dict) -> str:
-        """Formate l'overview du repo."""
-        git = profile.get("git_summary", {})
-        repo_info = profile.get("repositories", [{}])[0]
-        metrics = profile.get("metrics", {})
-
-        return f"""Repository: {profile.get('service')}
-Language: {repo_info.get('main_language')}
-License: {repo_info.get('license')}
-Total commits: {git.get('commits')}
-Contributors: {git.get('contributors')}
-First commit: {git.get('first_commit')}
-Last commit: {git.get('last_commit')}
-Recent activity (90 days): {git.get('recent_commits_90d')} commits
-Evolution years: {metrics.get('evolution_years')}
-Average commits per year: {metrics.get('avg_commits_per_year')}
-"""
-
     def _format_metrics(self, profile: dict) -> str:
         """Formate les métriques qualité."""
         metrics = profile.get("metrics", {})
@@ -466,7 +449,7 @@ Quality Metrics:
         """Trouve le chemin du code source du repo."""
         # 1. Essayer dans le dossier parent de data
         possible_paths = [
-            Path(f"/home/kortazo/Documents/{repo_name}"),
+            Path.home() / "Documents" / repo_name,
             Path(f"/tmp/{repo_name}"),
             REPOS_DIR.parent / repo_name,
             Path(f"./{repo_name}"),

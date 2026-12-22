@@ -129,8 +129,8 @@ start_services() {
   if curl -s http://localhost:8000/api/health &>/dev/null; then
     info "API Hyperion déjà opérationnelle"
   else
-    info "Démarrage de la stack core..."
-    ./scripts/docker/hyperion-docker.sh --action up --profile core
+    info "Démarrage de tous les services (Neo4j est requis par le module v2)..."
+    ./scripts/docker/hyperion-docker.sh --action up --profile full
 
     # Attendre que l'API soit prête
     info "Attente de l'API..."
@@ -178,25 +178,8 @@ run_v2() {
   local repo_name=$(basename "$REPO_PATH")
 
   # Exécuter l'ingestion code dans le container
-  if docker compose exec hyperion-api python3 -c "
-from hyperion.modules.integrations.neo4j_code_ingester import Neo4jCodeIngester
-
-repo_path = '/mnt/repositories/$(basename "$REPO_PATH")'
-repo_name = '$repo_name'
-
-ingester = Neo4jCodeIngester()
-print('🧹 Clear ancien repo...')
-ingester.clear_repo(repo_name)
-
-print('🚀 Ingestion code source...')
-stats = ingester.ingest_repo_code(repo_path, repo_name)
-print(f'✅ Neo4j v2: {stats}')
-
-final_stats = ingester.get_repo_stats(repo_name)
-print(f'📊 Validation: {final_stats}')
-
-ingester.close()
-"; then
+  if docker compose exec hyperion-api python3 scripts/maintenance/ingest_code.py \
+    "/mnt/repositories/$repo_name" --name "$repo_name" --clear; then
     ok "Analyse V2 terminée pour $repo_name"
   else
     fail "Échec analyse V2"
@@ -211,15 +194,8 @@ run_rag() {
   local repo_name=$(basename "$REPO_PATH")
 
   # Exécuter l'ingestion RAG dans le container
-  if docker compose exec hyperion-api python3 -c "
-from hyperion.modules.rag.ingestion import RAGIngester
-
-repo_name = '$repo_name'
-
-ingester = RAGIngester()
-chunks = ingester.ingest_repo(repo_name)
-print(f'✅ RAG: {chunks} chunks ingérés')
-"; then
+  if docker compose exec hyperion-api python3 scripts/maintenance/ingest_rag.py \
+    --repo "$repo_name" --repo-path "/mnt/repositories/$repo_name" --clear; then
     ok "Analyse RAG terminée pour $repo_name"
   else
     fail "Échec analyse RAG"

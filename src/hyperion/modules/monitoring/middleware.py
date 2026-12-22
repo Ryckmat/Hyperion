@@ -9,15 +9,13 @@ from __future__ import annotations
 import time
 import uuid
 
+import structlog
 from fastapi import FastAPI, Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.types import ASGIApp
 
-from hyperion.modules.monitoring.logging.json_logger import (
-    get_logger,
-    set_correlation_id,
-    set_request_id,
-)
+from hyperion.__version__ import __version__
+from hyperion.modules.monitoring.json_logger import get_logger
 from hyperion.settings import settings
 
 
@@ -43,14 +41,12 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
         correlation_id = request.headers.get("X-Correlation-ID", str(uuid.uuid4()))
 
-        # Définir le contexte pour le thread actuel
-        set_request_id(request_id)
-        set_correlation_id(correlation_id)
+        # Tous les logs émis pendant la requête porteront ces identifiants
+        structlog.contextvars.clear_contextvars()
+        structlog.contextvars.bind_contextvars(request_id=request_id, correlation_id=correlation_id)
 
         # Logger structuré avec contexte enrichi
         logger = self.logger.bind(
-            request_id=request_id,
-            correlation_id=correlation_id,
             method=request.method,
             path=request.url.path,
             query_params=str(request.query_params) if request.query_params else None,
@@ -81,7 +77,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             response.headers["X-Request-ID"] = request_id
             response.headers["X-Correlation-ID"] = correlation_id
             response.headers["X-Response-Time"] = str(duration_ms)
-            response.headers["X-Service-Version"] = "3.0.0"
+            response.headers["X-Service-Version"] = __version__
 
             # Log de fin de requête
             logger.info(

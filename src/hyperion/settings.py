@@ -1,12 +1,14 @@
 """
-Configuration typée Hyperion avec pydantic-settings.
+Configuration d'Hyperion, validée par pydantic-settings.
 
-Ce module remplace l'ancienne configuration pour une validation de type robuste.
+Seul point d'entrée de la configuration : chaque champ se règle par la variable
+d'environnement du même nom en majuscules, ou dans le fichier `.env`.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import Field, field_validator
@@ -46,18 +48,6 @@ class Settings(BaseSettings):
         return self.project_root / "docs" / "generated"
 
     # ============================================================================
-    # Git Configuration
-    # ============================================================================
-
-    git_main_candidates: list[str] = Field(
-        default=["main", "master", "trunk", "develop"],
-        description="Candidats pour la branche principale",
-    )
-    git_tags_regex: str = Field(
-        default=r"^v?\d+\.\d+\.\d+$", description="Regex pour les tags de version"
-    )
-
-    # ============================================================================
     # Neo4j Configuration
     # ============================================================================
 
@@ -67,70 +57,51 @@ class Settings(BaseSettings):
     neo4j_database: str = Field(default="neo4j", description="Base de données Neo4j")
 
     # ============================================================================
-    # RAG Configuration
+    # Qdrant et embeddings
     # ============================================================================
 
     qdrant_host: str = Field(default="localhost", description="Hôte Qdrant")
     qdrant_port: int = Field(default=6333, description="Port Qdrant")
-    qdrant_collection: str = Field(
-        default="hyperion_repos", description="Collection Qdrant par défaut"
-    )
-
-    # ============================================================================
-    # Embeddings Configuration
-    # ============================================================================
+    qdrant_collection: str = Field(default="hyperion_repos", description="Collection Qdrant")
 
     embedding_model: str = Field(
         default="BAAI/bge-large-en-v1.5", description="Modèle d'embeddings"
     )
     embedding_device: str = Field(
-        default="cuda", description="Device pour les embeddings (cuda/cpu)"
+        default="auto", description="Device des embeddings (auto, cuda, cpu, mps)"
     )
     embedding_dim: int = Field(default=1024, description="Dimension des embeddings")
 
     # ============================================================================
-    # LLM Configuration
+    # LLM (Ollama)
     # ============================================================================
 
     ollama_base_url: str = Field(
         default="http://localhost:11434", description="URL de base d'Ollama"
     )
-    ollama_model: str = Field(default="qwen2.5:32b", description="Modèle Ollama par défaut")
-    llm_temperature: float = Field(default=0.1, description="Température du LLM", ge=0.0, le=2.0)
-    llm_max_tokens: int = Field(default=2048, description="Nombre maximum de tokens", ge=1, le=8192)
+    ollama_model: str = Field(default="llama3.2:1b", description="Modèle Ollama")
+    llm_temperature: float = Field(default=0.0, description="Température du LLM", ge=0.0, le=2.0)
+    llm_max_tokens: int = Field(default=128, description="Nombre maximum de tokens", ge=1, le=8192)
+    llm_top_k: int = Field(default=1, description="Nombre de chunks transmis au LLM", ge=1)
 
     # ============================================================================
-    # Performance Configuration
+    # Validation des réponses RAG
     # ============================================================================
 
-    batch_size_commits: int = Field(
-        default=500, description="Taille des batches pour les commits", ge=1, le=10000
+    enable_response_validation: bool = Field(default=True, description="Valider les réponses RAG")
+    validation_mode: Literal["flag", "reject"] = Field(
+        default="flag", description="Signaler ou remplacer une réponse douteuse"
     )
-    batch_size_files: int = Field(
-        default=2000, description="Taille des batches pour les fichiers", ge=1, le=50000
+    confidence_threshold: float = Field(
+        default=0.7, description="Confiance minimale d'une réponse acceptée", ge=0.0, le=1.0
     )
-
-    # ============================================================================
-    # Security Configuration
-    # ============================================================================
-
-    jwt_secret_key: str | None = Field(default=None, description="Clé secrète JWT")
-    jwt_algorithm: str = Field(default="HS256", description="Algorithme JWT")
-    jwt_access_token_expire_minutes: int = Field(
-        default=30, description="Expiration du token d'accès (minutes)"
+    auto_reject_threshold: float = Field(
+        default=0.3, description="Confiance sous laquelle une réponse est rejetée", ge=0.0, le=1.0
     )
-    jwt_refresh_token_expire_days: int = Field(
-        default=7, description="Expiration du token de rafraîchissement (jours)"
+    hallucination_detection_strict: bool = Field(
+        default=False, description="Rejeter dès qu'une hallucination est suspectée"
     )
-
-    # ============================================================================
-    # Cache Configuration
-    # ============================================================================
-
-    redis_url: str = Field(default="redis://localhost:6379", description="URL Redis pour le cache")
-    cache_default_ttl: int = Field(default=3600, description="TTL par défaut du cache (secondes)")
-    cache_l1_size: int = Field(default=1000, description="Taille du cache L1")
-    cache_l2_size: int = Field(default=10000, description="Taille du cache L2")
+    enable_quality_logging: bool = Field(default=True, description="Journaliser chaque validation")
 
     # ============================================================================
     # Monitoring Configuration
@@ -138,7 +109,8 @@ class Settings(BaseSettings):
 
     log_level: str = Field(default="INFO", description="Niveau de logging")
     enable_metrics: bool = Field(default=True, description="Activer les métriques Prometheus")
-    metrics_port: int = Field(default=8090, description="Port pour les métriques")
+    hyperion_env: str = Field(default="development", description="Environnement noté dans les logs")
+    hyperion_dev: bool = Field(default=False, description="Logs lisibles au lieu du JSON")
 
     # ============================================================================
     # API Configuration
@@ -147,7 +119,7 @@ class Settings(BaseSettings):
     api_host: str = Field(default="localhost", description="Hôte de l'API")
     api_port: int = Field(default=8000, description="Port de l'API")
     api_cors_origins: list[str] = Field(
-        default=["http://localhost:3000", "http://localhost:3001"],
+        default=["http://localhost:3000", "http://localhost:5173"],
         description="Origines CORS autorisées",
     )
 
@@ -164,7 +136,7 @@ class Settings(BaseSettings):
     @classmethod
     def validate_device(cls, v):
         """Valide le device pour les embeddings."""
-        valid_devices = ["cuda", "cpu", "mps"]
+        valid_devices = ["auto", "cuda", "cpu", "mps"]
         if v.lower() not in valid_devices:
             raise ValueError(f"embedding_device doit être l'un de: {valid_devices}")
         return v.lower()
@@ -242,7 +214,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
-        extra="allow",  # Permet les champs extra pour compatibilité
+        extra="ignore",  # Tolère les variables inconnues du .env
     )
 
 
@@ -260,23 +232,16 @@ FILTERS = settings.load_filters()
 
 
 # ============================================================================
-# Compatibility layer pour l'ancien config.py
+# Raccourcis importés par les modules
 # ============================================================================
 
-# Pour compatibilité avec l'ancien code
 PROJECT_ROOT = settings.project_root
 CONFIG_DIR = settings.config_dir
 TEMPLATES_DIR = settings.templates_dir
 DATA_DIR = settings.data_dir
 OUTPUT_DIR = settings.output_dir
 
-DEFAULT_MAIN_CANDIDATES = settings.git_main_candidates
-DEFAULT_TAGS_REGEX = settings.git_tags_regex
-
 NEO4J_URI = settings.neo4j_uri
 NEO4J_USER = settings.neo4j_user
 NEO4J_PASSWORD = settings.neo4j_password
 NEO4J_DATABASE = settings.neo4j_database
-
-BATCH_SIZE_COMMITS = settings.batch_size_commits
-BATCH_SIZE_FILES = settings.batch_size_files

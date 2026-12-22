@@ -1,4 +1,4 @@
-"""Endpoints API v2 pour les 8 moteurs d'intelligence Hyperion."""
+"""Endpoints API v2 : recherche, impact et anomalies sur le graphe de code Neo4j."""
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel

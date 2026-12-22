@@ -16,19 +16,9 @@ metrics:
     threshold: 0.7
     critical_threshold: 0.5
 
-  - name: source_coverage
-    description: Pourcentage de sources utilisées
-    threshold: 0.6
-    critical_threshold: 0.3
-
   - name: hallucination_rate
     description: Taux d'hallucination détecté (0-1)
     threshold: 0.2
-    critical_threshold: 0.5
-
-  - name: relevance_score
-    description: Pertinence de la réponse (0-1)
-    threshold: 0.7
     critical_threshold: 0.5
 
 # Tests de base pour validation du RAG

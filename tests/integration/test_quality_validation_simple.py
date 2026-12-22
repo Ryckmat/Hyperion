@@ -13,12 +13,6 @@ from pathlib import Path
 # Ajouter src au path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-# Configurer variables d'environnement pour test
-os.environ["ENABLE_RESPONSE_VALIDATION"] = "true"
-os.environ["VALIDATION_MODE"] = "flag"
-os.environ["CONFIDENCE_THRESHOLD"] = "0.7"
-os.environ["AUTO_REJECT_THRESHOLD"] = "0.3"
-
 
 def test_hallucination_detector():
     """Test détecteur d'hallucinations"""
