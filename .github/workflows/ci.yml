@@ -56,14 +56,14 @@ jobs:
         pip install -r requirements-dev.txt
         pip install -e ".[all]"
 
-    # Ici et non dans le job lint : mypy a besoin des dépendances du projet
-    - name: Run MyPy (type checking)
-      run: mypy src/
-      continue-on-error: true
-
     - name: Run tests
       run: |
         pytest tests/ -v --cov=hyperion --cov-report=xml --cov-report=term-missing
+
+    # Ici et non dans le job lint : mypy a besoin des dépendances du projet
+    - name: Run MyPy (type checking)
+      if: ${{ !cancelled() }}  # même si un test échoue, pour voir toutes les erreurs
+      run: mypy src/
 
     - name: Upload coverage to Codecov
       if: matrix.python-version == '3.12'
@@ -96,4 +96,3 @@ jobs:
 
     - name: Run Bandit (security check)
       run: bandit -r src/ -ll
-      continue-on-error: true

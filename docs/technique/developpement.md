@@ -19,9 +19,12 @@ python3 -m black --check src/ tests/
 python3 -m ruff check src/ tests/
 python3 -m pytest tests/
 python3 -m mypy src/
+python3 -m bandit -r src/ -ll
 ```
 
-Passer par `python3 -m` : un `pytest` ou un `ruff` du PATH peut venir d'un autre environnement. La CI exécute black, ruff, les tests et gitleaks. mypy et bandit y tournent sans bloquer.
+Passer par `python3 -m` : un `pytest` ou un `ruff` du PATH peut venir d'un autre environnement. La CI exécute ces cinq contrôles et gitleaks. Tous sont bloquants.
+
+bandit cherche des failles de sécurité. S'il se trompe, ajouter `# nosec` avec le code de la règle et la raison sur la ligne signalée.
 
 ## Tests
 

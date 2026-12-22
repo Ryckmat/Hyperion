@@ -36,9 +36,10 @@ python3 -m pytest tests/
 python3 -m black --check src/ tests/
 python3 -m ruff check src/ tests/
 python3 -m mypy src/
+python3 -m bandit -r src/ -ll
 ```
 
-La CI exécute black, ruff, les tests et gitleaks. mypy et bandit y tournent sans bloquer.
+La CI exécute ces cinq contrôles et gitleaks. Tous sont bloquants.
 
 ## Documentation
 

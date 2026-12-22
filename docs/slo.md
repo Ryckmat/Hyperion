@@ -46,13 +46,14 @@ Calculées après chaque réponse sur la dernière heure, et lisibles par `GET /
 
 ## Qualité du code
 
-| Contrôle | Objectif | Bloquant en CI |
-|---|---|---|
-| Tests | 100 % réussis | oui |
-| black et ruff | 0 erreur | oui |
-| gitleaks | 0 secret | oui |
-| mypy | 0 erreur | non |
-| bandit | à relire | non |
+Tous ces contrôles sont bloquants en CI.
+
+| Contrôle | Objectif |
+|---|---|
+| Tests | 100 % réussis |
+| black, ruff et mypy | 0 erreur |
+| bandit | 0 alerte de gravité moyenne ou haute |
+| gitleaks | 0 secret |
 
 ## Réaction
 

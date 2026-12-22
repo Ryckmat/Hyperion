@@ -20,10 +20,11 @@ python3 -m pytest tests/unit -q          # tests rapides
 python3 -m pytest tests/                 # suite complète, comme la CI
 python3 -m black --check src/ tests/     # format (CI)
 python3 -m ruff check src/ tests/        # lint (CI)
-python3 -m mypy src/                     # typage (non bloquant en CI)
+python3 -m mypy src/                     # typage (CI)
+python3 -m bandit -r src/ -ll            # sécurité (CI)
 ```
 Toujours passer par `python3 -m` : les binaires `pytest`/`ruff` du PATH peuvent venir d'un autre environnement.
-La CI (`.github/workflows/ci.yml`) exécute black, ruff, pytest et gitleaks : les faire passer en local avant de pousser.
+La CI (`.github/workflows/ci.yml`) exécute black, ruff, mypy, bandit, pytest et gitleaks, tous bloquants : les faire passer en local avant de pousser.
 
 ## Conventions
 - Python >= 3.10, lignes de 100 caractères, black + ruff (isort, bugbear, pyupgrade)

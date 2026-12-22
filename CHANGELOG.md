@@ -20,6 +20,7 @@
 - Toute la configuration passe par `src/hyperion/settings.py`. Le RAG lit maintenant `.env`, qu'il ignorait.
 - Le graphe de code utilise `NEO4J_URI` et `NEO4J_PASSWORD` au lieu d'identifiants écrits dans le code.
 - Logs de l'API : une ligne JSON simple par événement, au lieu d'un JSON imbriqué dans un autre. `LOG_LEVEL` s'applique à tous les modules.
+- mypy et bandit sont bloquants dans la CI.
 - Documentation réécrite à partir du code, en version courte.
 
 ### Corrigé
