@@ -690,16 +690,15 @@ class AuthManager:
             return False
 
         # Alphanumerique + underscore/tiret
-        pattern = r"^[a-zA-Z0-9_-]+$"
-        return bool(re.match(pattern, username))
+        # fullmatch : "$" accepterait un retour à la ligne final
+        return bool(re.fullmatch(r"[a-zA-Z0-9_-]+", username))
 
     def _validate_email(self, email: str) -> bool:
         """Valider adresse email"""
         if not email:
             return False
 
-        pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
-        return bool(re.match(pattern, email))
+        return bool(re.fullmatch(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", email))
 
     def _validate_password(self, password: str) -> tuple[bool, str]:
         """Valider mot de passe selon la politique"""
