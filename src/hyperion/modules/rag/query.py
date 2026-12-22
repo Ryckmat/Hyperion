@@ -142,9 +142,9 @@ class RAGQueryEngine:
             search_results = self.qdrant_client.query_points(
                 collection_name=self.collection_name,
                 query=question_embedding.tolist(),
-                limit=min(top_k, 1),  # Un seul chunk pour vitesse maximum
+                limit=top_k,  # Respecter top_k config (défaut: 5)
                 query_filter=search_filter,
-                timeout=1,  # Timeout Qdrant strict
+                timeout=5,
             ).points
 
             # 3. Assembler contexte (optimisé, texte réduit)
@@ -163,18 +163,13 @@ class RAGQueryEngine:
                 full_context_chunks.append(full_text)
                 source_scores.append(result.score)
 
-                # Ultra-limitation pour vitesse maximale (comme avant)
-                display_text = full_text
-                if len(display_text) > 100:  # Extrême réduction 200→100
-                    display_text = display_text[:100] + "..."
-
-                context_parts.append(display_text)
+                context_parts.append(full_text)
                 sources.append(
                     {
                         "repo": payload["repo"],
                         "section": payload["section"],
                         "score": result.score,
-                        "text": display_text[:30] + "...",  # Preview ultra réduit 50→30
+                        "text": full_text[:80] + "...",
                     }
                 )
 
